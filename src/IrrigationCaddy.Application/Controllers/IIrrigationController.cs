@@ -12,7 +12,8 @@ public interface IIrrigationController : IDisposable
     Task<ControllerStatus> GetStatusAsync(CancellationToken ct = default);
 
     /// <summary>
-    /// Waters the zones one after another, replacing any manual run. Every run has a fixed length that the
+    /// Waters the zones one after another, replacing any manual run. A controller may choose the order; the
+    /// Irrigation Caddy always goes by zone number. Every run has a fixed length that the
     /// controller must time by itself, so watering ends even if this app stops.
     /// </summary>
     Task StartAsync(IReadOnlyList<ZoneRun> zones, CancellationToken ct = default);

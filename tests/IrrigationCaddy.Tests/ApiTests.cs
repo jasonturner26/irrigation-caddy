@@ -247,7 +247,7 @@ public sealed class ApiTests : IDisposable
         var saved = (await Get("/programs")).GetProperty("programs")[0];
         Assert.Equal("Monday", saved.GetProperty("days")[0].GetString());
         Assert.Equal("05:30:00", saved.GetProperty("startTimes")[0].GetString());
-        Assert.Equal(HttpStatusCode.Conflict, (await Send(HttpMethod.Put, "/programs/1", program with { days = [] })).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await Send(HttpMethod.Put, "/programs/1", program with { days = [], parity = "Odd" })).StatusCode);
     }
 
     [Fact]

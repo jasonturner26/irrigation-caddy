@@ -9,6 +9,10 @@ public sealed record ControllerProgram
 
     public required int Number { get; init; }
     public required bool Enabled { get; init; }
+    /// <summary>
+    /// Weekdays it may run on. <see cref="Parity"/> and <see cref="EveryNDays"/> narrow these further, so a
+    /// program without weekdays never runs.
+    /// </summary>
     public required IReadOnlyList<DayOfWeek> Days { get; init; }
     public DayParity Parity { get; init; }
     /// <summary>0 when unused, otherwise 1 to 30.</summary>
@@ -26,7 +30,7 @@ public sealed record ControllerProgram
         if (ZoneMinutes.Count != zoneCount) return $"This controller has {zoneCount} zones.";
         if (ZoneMinutes.Any(m => m < 0)) return "Minutes can't be negative.";
         if (ZoneMinutes.Any(m => m > maxMinutes)) return $"A zone can run for at most {maxMinutes} minutes.";
-        if (Enabled && Days.Count == 0 && Parity == DayParity.Any && EveryNDays == 0) return "Choose at least one day.";
+        if (Enabled && Days.Count == 0) return "Choose at least one day.";
         return null;
     }
 

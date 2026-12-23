@@ -13,6 +13,14 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 
+// Lets the container check itself without extra tools in the image.
+if (args is ["--health-check", var healthUrl])
+{
+    using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(4) };
+    try { return (await client.GetAsync(healthUrl)).IsSuccessStatusCode ? 0 : 1; }
+    catch (Exception e) when (e is HttpRequestException or TaskCanceledException) { return 1; }
+}
+
 var builder = WebApplication.CreateBuilder(args);
 var services = builder.Services;
 
@@ -96,5 +104,6 @@ app.MapHub<LiveHub>("/live");
 app.MapFallbackToFile("index.html").AllowAnonymous();
 
 await app.RunAsync();
+return 0;
 
 public partial class Program;

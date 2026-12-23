@@ -92,7 +92,13 @@ public abstract class ControllerContract
     {
         ControllerProgram Make(DayParity parity, int every, bool on, DayOfWeek[] days, params TimeOnly[] starts) => new()
         {
-            Number = 2, Enabled = on, Days = days, Parity = parity, EveryNDays = every, StartTimes = starts, ZoneMinutes = [0, 75, 5],
+            Number = 2,
+            Enabled = on,
+            Days = days,
+            Parity = parity,
+            EveryNDays = every,
+            StartTimes = starts,
+            ZoneMinutes = [0, 75, 5],
         };
         return
         [

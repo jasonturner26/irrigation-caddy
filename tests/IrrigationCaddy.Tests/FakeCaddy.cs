@@ -25,7 +25,11 @@ public sealed class FakeCaddy(TimeProvider time) : HttpMessageHandler
     private readonly SortedDictionary<int, Run> _runs = [];
     private readonly Dictionary<int, Dictionary<string, string>> _programs = Enumerable.Range(1, 3).ToDictionary(n => n, _ => new Dictionary<string, string>
     {
-        ["allowRun"] = "no", ["everyNDays"] = "0", ["stHr0"] = "6", ["stMin0"] = "0", ["merid0"] = "am",
+        ["allowRun"] = "no",
+        ["everyNDays"] = "0",
+        ["stHr0"] = "6",
+        ["stMin0"] = "0",
+        ["merid0"] = "am",
     });
     private int _statusReads;
 

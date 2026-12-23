@@ -1,0 +1,46 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-brand-50: #effaf7;
+  --color-brand-100: #d5f1ea;
+  --color-brand-300: #7ccfbd;
+  --color-brand-400: #45b39e;
+  --color-brand-600: #12806f;
+  --color-brand-700: #0f665a;
+  --color-brand-900: #0c3b35;
+  --color-page: light-dark(#f4f7f6, #0c1614);
+  --color-card: light-dark(#ffffff, #14211e);
+  --color-line: light-dark(#dce5e2, #263834);
+  --color-ink: light-dark(#13211e, #e6efec);
+  --color-soft: light-dark(#51635f, #9db1ac);
+  --color-accent: light-dark(#0f665a, #7ccfbd);
+  --color-tint: light-dark(#e3f4ef, #16332d);
+  --color-bad: light-dark(#a92a1c, #ff9c8f);
+}
+
+:root {
+  color-scheme: light dark;
+}
+
+body {
+  background: var(--color-page);
+  color: var(--color-ink);
+  -webkit-tap-highlight-color: transparent;
+}
+
+button:not(:disabled),
+select {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

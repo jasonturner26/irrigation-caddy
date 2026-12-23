@@ -1,0 +1,115 @@
+import { HubConnectionBuilder, LogLevel } from '@microsoft/signalr'
+import { QueryClient, useQuery } from '@tanstack/react-query'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { ApiError, api, type Program, type Session, type Settings, type Snapshot, type Zone } from './api'
+
+export const queryClient: QueryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 30_000,
+      retry: (count, error) => count < 2 && !(error instanceof ApiError && error.status >= 400 && error.status < 500),
+    },
+  },
+})
+
+queryClient.getQueryCache().subscribe((event) => {
+  const error = event.query.state.error
+  // Signed out elsewhere, or the password changed: go back to the sign-in page.
+  if (event.type === 'updated' && error instanceof ApiError && error.status === 401) refresh('session')
+})
+
+export function refresh(...keys: string[]) {
+  return Promise.all(keys.map((key) => queryClient.invalidateQueries({ queryKey: [key] })))
+}
+
+export const useSession = () => useQuery({ queryKey: ['session'], queryFn: () => api.get<Session>('/session') })
+export const useSettings = () => useQuery({ queryKey: ['settings'], queryFn: () => api.get<Settings>('/settings') })
+export const useZones = () => useQuery({ queryKey: ['zones'], queryFn: () => api.get<Zone[]>('/zones') })
+export const usePrograms = () =>
+  useQuery({ queryKey: ['programs'], queryFn: () => api.get<{ programs: Program[] | null }>('/programs') })
+
+/** A snapshot, with the end of the current zone on this device's own clock. */
+export type Live = Snapshot & { endsAt: number | null }
+
+const toLive = (snapshot: Snapshot): Live => ({
+  ...snapshot,
+  endsAt: snapshot.status?.active ? Date.now() + snapshot.status.active.secondsLeft * 1000 : null,
+})
+
+const loadLive = async () => toLive(await api.get<Snapshot>('/status'))
+
+export const useLive = () => useQuery({ queryKey: ['live'], queryFn: loadLive, refetchInterval: 30_000 })
+
+/** Keeps the live query up to date while the page is open. */
+export function useLiveFeed() {
+  useEffect(() => {
+    let closed = false
+    const hub = new HubConnectionBuilder()
+      .withUrl('/live')
+      .withAutomaticReconnect({ nextRetryDelayInMilliseconds: (c) => Math.min(1000 * 2 ** c.previousRetryCount, 15_000) })
+      .configureLogging(LogLevel.None)
+      .build()
+    hub.on('snapshot', (snapshot: Snapshot) => {
+      const before = queryClient.getQueryData<Live>(['live'])
+      queryClient.setQueryData(['live'], toLive(snapshot))
+      if (before?.status?.active?.zone !== snapshot.status?.active?.zone) void refresh('history')
+    })
+    hub.onreconnected(() => refresh('live'))
+    const start = async () => {
+      while (!closed) {
+        try {
+          await hub.start()
+          if (closed) await hub.stop()
+          return
+        } catch {
+          await new Promise((done) => setTimeout(done, 5000))
+        }
+      }
+    }
+    void start()
+    return () => {
+      closed = true
+      void hub.stop()
+    }
+  }, [])
+}
+
+export const secondsLeft = (live: Live, now: number) =>
+  Math.min(live.status?.active?.plannedSeconds ?? 0, Math.max(0, ((live.endsAt ?? now) - now) / 1000))
+
+/** The time, updated every half second while `running`. */
+export function useNow(running: boolean) {
+  const [now, setNow] = useState(Date.now)
+  useEffect(() => {
+    if (!running) return
+    setNow(Date.now())
+    const timer = setInterval(() => setNow(Date.now()), 500)
+    return () => clearInterval(timer)
+  }, [running])
+  return now
+}
+
+/** Runs one action at a time and holds its failure for showing. */
+export function useAction() {
+  const [busy, setBusy] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const running = useRef(false)
+  const run = useCallback(async (name: string, action: () => Promise<unknown>) => {
+    if (running.current) return false
+    running.current = true
+    setBusy(name)
+    setError(null)
+    try {
+      await action()
+      return true
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+      if (e instanceof ApiError && e.status === 401) void refresh('session')
+      return false
+    } finally {
+      running.current = false
+      setBusy(null)
+    }
+  }, [])
+  return { busy, error, run }
+}
