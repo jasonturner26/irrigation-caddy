@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/IrrigationCaddy.Domain/IrrigationCaddy.Domain.csproj" />
+    <Project Path="src/IrrigationCaddy.Application/IrrigationCaddy.Application.csproj" />
+    <Project Path="src/IrrigationCaddy.Controllers.IrrigationCaddy/IrrigationCaddy.Controllers.IrrigationCaddy.csproj" />
+    <Project Path="src/IrrigationCaddy.Controllers.Simulator/IrrigationCaddy.Controllers.Simulator.csproj" />
+    <Project Path="src/IrrigationCaddy.Infrastructure/IrrigationCaddy.Infrastructure.csproj" />
+    <Project Path="src/IrrigationCaddy.Api/IrrigationCaddy.Api.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/IrrigationCaddy.Tests/IrrigationCaddy.Tests.csproj" />
+  </Folder>
+</Solution>
