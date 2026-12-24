@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { CalendarPlus, Pencil, Play } from 'lucide-react'
+import { CalendarPlus, Cpu, MonitorSmartphone, Pencil, Play } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { api, type ControllerProgram, type Program, type ProgramRun, type Settings, type Upcoming, type Zone } from '../api'
@@ -34,7 +34,7 @@ export function Programs() {
         <h1 className="text-2xl font-semibold">Programs</h1>
         <Button kind="main" icon={<CalendarPlus className="size-5" />} onClick={() => setEditing('new')}>New program</Button>
       </div>
-      <ControllersOwn />
+      <WhoWaters />
       {s.latitude === null && programs.data.length > 0 && (
         <p className="rounded-xl bg-tint px-4 py-3">Programs can't see the weather yet. Set the garden's place in <Link to="/settings" className="font-medium text-accent underline">Settings</Link>.</p>
       )}
@@ -56,21 +56,39 @@ export function Programs() {
   )
 }
 
-/** Offers to take over from the programs in the controller, which would water on top of these. */
-function ControllersOwn() {
+/** Says who decides and who opens the valves, and offers to take over programs left in the controller. */
+function WhoWaters() {
   const own = useQuery({ queryKey: ['controller-programs'], queryFn: () => api.get<ControllerProgram[]>('/controller/programs'), staleTime: 5 * 60_000 })
   const { busy, error, run } = useAction()
   const on = own.data?.filter((p) => p.enabled) ?? []
-  if (!on.length) return null
+  const parts = [
+    { icon: MonitorSmartphone, title: 'This app decides', text: 'It keeps your programs, checks wind and rain, and picks the time.' },
+    { icon: Cpu, title: 'The controller obeys', text: 'It opens each valve when the app says so, for the minutes the app gives.' },
+  ]
   return (
-    <Card title={on.length === 1 ? 'The controller still runs a program itself' : `The controller still runs ${on.length} programs itself`}>
-      <p className="text-soft">Those know nothing about wind or rain, and they would water as well as the programs here. Moving them copies them to this page and switches them off in the controller.</p>
-      <div className="mt-3 space-y-3">
-        <ErrorNote>{error}</ErrorNote>
-        <Button kind="main" busy={busy !== null} onClick={() => run('import', async () => {
-          try { await api.post('/programs/import') } finally { await Promise.all([changed(), refresh('controller-programs')]) }
-        })}>Move them here</Button>
-      </div>
+    <Card title="This app runs your programs">
+      <ol className="space-y-3">
+        {parts.map(({ icon: Icon, title, text }) => (
+          <li key={title} className="flex gap-3">
+            <Icon className="mt-0.5 size-6 shrink-0 text-accent" aria-hidden />
+            <p><span className="font-medium">{title}.</span> <span className="text-soft">{text}</span></p>
+          </li>
+        ))}
+      </ol>
+      {on.length > 0 ? (
+        <div className="mt-4 space-y-3 rounded-xl bg-tint p-4">
+          <p className="font-medium">{on.length === 1 ? 'One old program is still on inside the controller' : `${on.length} old programs are still on inside the controller`}</p>
+          <p className="text-sm">The controller starts {on.length === 1 ? 'it' : 'those'} without asking the app and in any weather, on top of the programs here. Moving {on.length === 1 ? 'it copies it' : 'them copies them'} to this page and switches {on.length === 1 ? 'it' : 'them'} off in the controller.</p>
+          <ErrorNote>{error}</ErrorNote>
+          <Button kind="main" busy={busy !== null} onClick={() => run('import', async () => {
+            try { await api.post('/programs/import') } finally { await Promise.all([changed(), refresh('controller-programs')]) }
+          })}>{on.length === 1 ? 'Move it here' : 'Move them here'}</Button>
+        </div>
+      ) : (
+        <p className="mt-3 text-sm text-soft">
+          {own.data ? "The controller's own programs are off, so only this page waters by schedule." : own.error ? "Couldn't check whether the controller's own programs are off." : "Checking the controller's own programs…"} The app must be running for programs to start.
+        </p>
+      )}
     </Card>
   )
 }

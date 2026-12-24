@@ -1,5 +1,16 @@
 @import 'tailwindcss';
 
+@custom-variant dark {
+  &:where([data-look='dark'] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:not([data-look='light'] *) {
+      @slot;
+    }
+  }
+}
+
 @theme {
   --color-brand-50: #effaf7;
   --color-brand-100: #d5f1ea;
@@ -22,6 +33,14 @@
 
 :root {
   color-scheme: light dark;
+}
+
+:root[data-look='light'] {
+  color-scheme: light;
+}
+
+:root[data-look='dark'] {
+  color-scheme: dark;
 }
 
 body {
