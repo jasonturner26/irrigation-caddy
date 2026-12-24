@@ -10,7 +10,7 @@ const localDay = (settings: Settings) => new Intl.DateTimeFormat('en-CA', { time
 
 export const newProgram = (settings: Settings): Program => ({
   id: '', name: '', enabled: true, kind: 'Minutes', zones: [], days: [...allDays], parity: 'Any', everyNDays: 0, countFrom: localDay(settings),
-  startTimes: ['05:00:00'], from: null, until: null, pausedUntil: null, keepTryingUntil: '21:00:00', useWeather: true, restSeconds: 0, splitMinutes: 0, soakMinutes: 30,
+  startTimes: ['05:00:00'], from: null, until: null, pausedUntil: null, keepTryingUntil: '21:00:00', useWeather: true, seasonal: false, rehearsal: false, restSeconds: 0, splitMinutes: 0, soakMinutes: 30,
 })
 
 type Rule = 'any' | 'odd' | 'even' | 'interval'
@@ -27,6 +27,7 @@ export function ProgramEditor({ program, zones, settings, onClose, onSaved }: {
   const change = (edit: Partial<Program>) => setDraft((d) => ({ ...d, ...edit }))
   const rule = ruleOf(draft)
   const isNew = !program.id
+  const byNeed = draft.kind === 'ByNeed'
   const weekly = draft.kind === 'WeeklyTarget'
   const unused = zones.filter((z) => z.inUse && !draft.zones.some((r) => r.zone === z.number))
   const add = (z: Zone) => change({ zones: [...draft.zones, { zone: z.number, minutes: Math.min(z.defaultMinutes, settings.maxRunMinutes), weeklyMillimetres: 25 }] })
@@ -49,7 +50,8 @@ export function ProgramEditor({ program, zones, settings, onClose, onSaved }: {
     <Card title={isNew ? 'New program' : `Edit ${program.name}`}>
       <form className="space-y-5" onSubmit={async (e) => { e.preventDefault(); if (await save()) onClose() }}>
         <Field label="Name" required maxLength={40} value={draft.name} onChange={(e) => change({ name: e.target.value })} />
-        <Choice label="How much" value={draft.kind} onPick={(kind) => change({ kind })} options={[{ value: 'Minutes', label: 'Set minutes' }, { value: 'WeeklyTarget', label: 'Water per week' }]} />
+        <Choice label="How much" value={draft.kind} onPick={(kind) => change({ kind, splitMinutes: kind === 'ByNeed' && !draft.splitMinutes ? -1 : draft.splitMinutes })} options={[{ value: 'Minutes', label: 'Set minutes' }, { value: 'WeeklyTarget', label: 'Weekly amount' }, { value: 'ByNeed', label: 'When dry' }]} />
+        {byNeed && <p className="text-sm text-soft">The app estimates how much water is in each zone's soil. At each start, only the zones that are getting dry run, just long enough to fill the soil up. Allow many days, so that it can choose. Tell it about plants and soil under Zones in <Link to="/settings" className="font-medium text-accent underline">Settings</Link>.</p>}
         {weekly && <p className="text-sm text-soft">The app works out the minutes. Rain and earlier watering count towards the week's amount. It goes by each zone's watering depth per hour, or a typical one if you haven't entered it in <Link to="/settings" className="font-medium text-accent underline">Settings</Link>.</p>}
         <fieldset>
           <legend className="mb-1 text-sm font-medium">Zones, in watering order</legend>
@@ -67,13 +69,13 @@ export function ProgramEditor({ program, zones, settings, onClose, onSaved }: {
                     <button type="button" className={square} aria-label={`Move ${zone.name} down`} disabled={i === draft.zones.length - 1} onClick={() => move(i, i + 1)}><ArrowDown className="size-4" /></button>
                     <button type="button" className={square} aria-label={`Remove ${zone.name}`} onClick={() => change({ zones: draft.zones.filter((x) => x.zone !== z.zone) })}><X className="size-4" /></button>
                   </div>
-                  <div className="pl-11">
+                  {!byNeed && <div className="pl-11">
                     {weekly ? (
                       <Amount label={`${zone.name}, water per week`} unit={rain.unit(settings)} required value={rain.number(z.weeklyMillimetres, settings)}
                         hint={z.weeklyMillimetres > 0 ? `About ${share(z, zone)} min each time in a dry week` : undefined}
                         onChange={(v) => setZone(z.zone, { weeklyMillimetres: v === null ? 0 : rain.toMetric(v, settings) })} />
                     ) : <div className="w-fit"><Minutes label={zone.name} max={settings.maxRunMinutes} value={z.minutes} onChange={(minutes) => setZone(z.zone, { minutes })} /></div>}
-                  </div>
+                  </div>}
                 </li>
               )
             })}
@@ -108,18 +110,20 @@ export function ProgramEditor({ program, zones, settings, onClose, onSaved }: {
             {draft.startTimes.length < 12 && <Button icon={<Plus className="size-4" />} onClick={() => change({ startTimes: [...draft.startTimes, unusedTime(draft.startTimes)] })}>Add</Button>}
           </div>
         </fieldset>
+        {draft.kind === 'Minutes' && <Switch label="Follow the seasons" hint="The minutes are for the height of summer. In cooler weeks it waters less." on={draft.seasonal} onChange={(seasonal) => change({ seasonal })} />}
         <Switch label="Watch the weather" hint="Waits or skips by your wind, rain and frost rules" on={draft.useWeather} onChange={(useWeather) => change({ useWeather })} />
         <Field label="If it has to wait, give up at" hint="A time before the start means the next day." type="time" required value={draft.keepTryingUntil.slice(0, 5)} onChange={(e) => e.target.value && change({ keepTryingUntil: e.target.value + ':00' })} />
         <details>
           <summary className="min-h-8 cursor-pointer text-sm font-medium text-accent">More options</summary>
           <div className="grid gap-4 pt-2 sm:grid-cols-2">
-            <Select label="Split long runs so water sinks in" value={String(draft.splitMinutes)} onPick={(v) => change({ splitMinutes: Number(v) })} options={options([0, 3, 5, 8, 10, 15, 20, 30], draft.splitMinutes, (n) => (n ? `Parts of up to ${n} min` : 'No'))} />
-            {draft.splitMinutes > 0 && <Select label="Let it sink in for" value={String(draft.soakMinutes)} onPick={(v) => change({ soakMinutes: Number(v) })} options={options([10, 20, 30, 45, 60], draft.soakMinutes, (n) => `At least ${n} min`)} />}
+            <Select label="Split long runs so water sinks in" value={String(draft.splitMinutes)} onPick={(v) => change({ splitMinutes: Number(v) })} options={options([-1, 0, 3, 5, 8, 10, 15, 20, 30], draft.splitMinutes, (n) => (n < 0 ? "As each zone's soil needs" : n ? `Parts of up to ${n} min` : 'No'))} />
+            {draft.splitMinutes !== 0 && <Select label="Let it sink in for" value={String(draft.soakMinutes)} onPick={(v) => change({ soakMinutes: Number(v) })} options={options([10, 20, 30, 45, 60], draft.soakMinutes, (n) => `At least ${n} min`)} />}
             <Select label="Rest between zones" value={String(draft.restSeconds)} onPick={(v) => change({ restSeconds: Number(v) })} options={options([0, 15, 30, 60, 120, 300, 600], draft.restSeconds, (n) => (n === 0 ? 'None' : n < 60 ? `${n} seconds` : `${n / 60} min`))} />
             <Field label="Paused until (optional)" type="date" value={draft.pausedUntil ?? ''} onChange={(e) => change({ pausedUntil: e.target.value || null })} />
             <Field label="First date (optional)" type="date" value={draft.from ?? ''} onChange={(e) => change({ from: e.target.value || null })} />
             <Field label="Last date (optional)" type="date" value={draft.until ?? ''} onChange={(e) => change({ until: e.target.value || null })} />
           </div>
+          <div className="pt-4"><Switch label="Rehearse only" hint="Notes what it would do at each start, and waters nothing. Good for trying it beside another program." on={draft.rehearsal} onChange={(rehearsal) => change({ rehearsal })} /></div>
         </details>
         <ErrorNote>{error}</ErrorNote>
         <div className="flex gap-2">

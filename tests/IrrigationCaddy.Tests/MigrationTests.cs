@@ -34,6 +34,7 @@ public sealed class MigrationTests
         var settings = await db.Settings.SingleAsync(Ct);
         Assert.Equal(("192.168.1.50", 45, null), (settings.ControllerAddress, settings.MaxRunMinutes, settings.PlaceName));
         Assert.Equal((WindRule.Usual, 25), (zone.WindRule, settings.Rules.WindLimit));
+        Assert.Equal((SoilType.Loam, 100), (zone.Ground.Soil, zone.Ground.NeedPercent));
         Assert.Equal(DeliverySettings.PublicNtfy, settings.Delivery.NtfyServer);
     }
 }

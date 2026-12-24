@@ -45,13 +45,14 @@ public sealed class WeatherCheck(WeatherReport? report, WateringRules rules, Wor
         .Select(h => (DateTime?)(h.StartUtc < afterUtc ? afterUtc : h.StartUtc)).FirstOrDefault();
 
     /// <summary>Rain that has fallen or is coming, and frost.</summary>
-    public string? RainOrFrost(Zone zone, DateTime atUtc)
+    /// <param name="countFallen">False where the soil's own account already holds the rain.</param>
+    public string? RainOrFrost(Zone zone, DateTime atUtc, bool countFallen = true)
     {
         if (report is null) return null;
         if (!zone.Covered)
         {
             var fallen = Rain(atUtc.AddHours(-24), atUtc);
-            if (rules.RecentRain is { } recent && fallen >= recent) return $"{words.Depth(fallen)} of rain in the last 24 hours";
+            if (countFallen && rules.RecentRain is { } recent && fallen >= recent) return $"{words.Depth(fallen)} of rain in the last 24 hours";
             var coming = report.Hours.Where(h => h.StartUtc >= atUtc.AddHours(-1) && h.StartUtc < atUtc.AddHours(24) && h.RainChance is null or >= 50).Sum(h => h.Rain);
             if (rules.ComingRain is { } limit && coming >= limit) return $"{words.Depth(coming)} of rain expected in the next 24 hours";
         }

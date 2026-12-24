@@ -21,6 +21,11 @@ public sealed record WateringRules
     /// <summary>Skips when it gets this cold (°C) within 6 hours.</summary>
     public double? Freeze { get; init; } = 2;
 
+    /// <summary>Scales every program, for example during a drought.</summary>
+    public int WaterPercent { get; init; } = 100;
+    /// <summary>mm that grass loses on a hot summer day here. Seasonal programs give all their minutes then.</summary>
+    public double PeakNeed { get; init; } = 6;
+
     /// <summary>Local watering rules: days on which watering is allowed.</summary>
     public IReadOnlyList<DayOfWeek> AllowedDays { get; init; } = Enum.GetValues<DayOfWeek>();
     public DayParity AllowedParity { get; init; }
@@ -33,6 +38,8 @@ public sealed record WateringRules
         if (WindLimit is < 1 or > 150 || GustLimit is < 1 or > 200) return "That wind limit isn't sensible.";
         if (RecentRain is < 0.1 or > 200 || ComingRain is < 0.1 or > 200) return "A rain limit must be 0.1 to 200 mm.";
         if (Freeze is < -30 or > 20) return "The frost limit must be -30 to 20 °C.";
+        if (WaterPercent is < 10 or > 200) return "The share of the usual water must be 10 to 200%.";
+        if (PeakNeed is < 1 or > 20) return "The need on a hot day must be 1 to 20 mm.";
         if (AllowedDays is not { Count: > 0 }) return "Allow watering on at least one day.";
         if (NotFrom is null != NotUntil is null || (NotFrom is not null && NotFrom == NotUntil)) return "Give both times for when watering isn't allowed.";
         return null;

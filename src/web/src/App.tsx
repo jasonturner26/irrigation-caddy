@@ -11,6 +11,7 @@ import { RunNow } from './pages/RunNow'
 import { SettingsPage } from './pages/SettingsPage'
 import { Setup } from './pages/Setup'
 import { SignIn } from './pages/SignIn'
+import { SoilPage } from './pages/SoilPage'
 import { Walk } from './pages/Walk'
 import { ErrorNote, Loading } from './ui'
 
@@ -68,6 +69,7 @@ function Main({ user }: { user: User }) {
         <Routes>
           {pages.map(({ to, page }) => <Route key={to} path={to} element={page} />)}
           <Route path="/reports" element={<Reports />} />
+          <Route path="/soil" element={<SoilPage />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

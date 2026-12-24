@@ -19,6 +19,7 @@ export const rainRate = measure('mm/h', 'in/h', 1 / 25.4, [1, 2])
 export const speed = measure('km/h', 'mph', 0.621371, [0, 0])
 export const flow = measure('L/min', 'gal/min', 0.264172, [1, 2])
 
+export const depth = measure('cm', 'in', 1 / 2.54, [0, 0])
 export const volume = measure('L', 'gal', 0.264172, [0, 0])
 
 export const temperature = (n: number, s: Units) => `${Math.round(s.units === 'Imperial' ? n * 1.8 + 32 : n) || 0}°`

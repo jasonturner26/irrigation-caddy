@@ -35,6 +35,10 @@ function Form({ rules, settings: s }: { rules: Rules; settings: Settings }) {
         {amount('comingRain', 'Skip before rain in the next day', rain)}
         {amount('freeze', 'Skip if it gets as cold as', degrees)}
       </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="Give programs this share of their water (%)" hint="Lower it to save water in a drought." type="number" min={10} max={200} required value={draft.waterPercent || ''} onChange={(e) => change({ waterPercent: Number(e.target.value) })} />
+        <Amount label="What a lawn loses on a hot day" unit={rain.unit(s)} hint="Programs that follow the seasons give all their minutes then." required value={rain.number(draft.peakNeed, s)} onChange={(v) => change({ peakNeed: v === null ? 0 : rain.toMetric(v, s) })} />
+      </div>
       <h3 className="font-medium">Local watering rules</h3>
       <DayPicker legend="Watering is allowed on" days={draft.allowedDays} onChange={(allowedDays) => change({ allowedDays })} />
       <Select label="Dates" value={draft.allowedParity} onPick={(v) => change({ allowedParity: v as Parity })} options={[{ value: 'Any', label: 'All dates' }, { value: 'Odd', label: 'Odd dates only' }, { value: 'Even', label: 'Even dates only' }]} />

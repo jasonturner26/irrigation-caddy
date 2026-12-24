@@ -5,10 +5,11 @@ import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { api, type Settings, type Weather } from '../api'
 import { Bar, Chart, Legend } from '../charts'
-import { refresh, useAction, useLive, useProgramRuns, useQuickStarts, useReport, useRules, useSettings, useUpcoming, useWeather, useZones } from '../data'
+import { refresh, useAction, useLive, useProgramRuns, useQuickStarts, useReport, useRules, useSettings, useSoil, useUpcoming, useWeather, useZones } from '../data'
 import { change, compass, dayAndMonth, duration, gardenDay, money, rain, sky, speed, temperature, time, volume, weekday } from '../format'
 import { Button, Card, Choice, ErrorNote, Loading } from '../ui'
 import { LiveCard, isReady, nameOf } from './LiveCard'
+import { Meter } from './SoilPage'
 import { UpcomingList, Waiting } from './Programs'
 
 export const widgets: Record<string, { name: string; about: string; Show: () => ReactNode }> = {
@@ -19,11 +20,12 @@ export const widgets: Record<string, { name: string; about: string; Show: () => 
   wind: { name: 'Wind', about: 'Wind and gusts over the next day', Show: Wind },
   warnings: { name: 'Weather warnings', about: 'Official warnings, in Canada and the United States', Show: Warnings },
   graph: { name: 'Watering graph', about: 'Minutes watered on each day', Show: Graph },
+  soil: { name: 'Soil moisture', about: 'How much water each zone\'s soil still holds', Show: SoilNow },
   use: { name: 'Water use', about: 'How much the last 30 days took, by zone, and what the weather saved', Show: WaterUse },
   health: { name: 'Controller health', about: 'Contact, clock, master valve and rain sensor', Show: Health },
 }
 
-export const usual = ['live', 'next', 'quick', 'weather', 'wind', 'warnings', 'graph', 'use', 'health']
+export const usual = ['live', 'next', 'quick', 'weather', 'wind', 'soil', 'warnings', 'graph', 'use', 'health']
 
 const icons: Record<string, LucideIcon> = {
   Clear: Sun, 'Partly cloudy': CloudSun, Cloudy: Cloud, Fog: CloudFog, Drizzle: CloudDrizzle, Rain: CloudRain, 'Freezing rain': CloudRain,
@@ -221,6 +223,19 @@ function Warnings() {
 const lastDays = (settings: Settings | undefined, days: number): [string, string] => {
   const garden = settings ?? { timeZone: 'UTC' }
   return [gardenDay(garden, 1 - days), gardenDay(garden)]
+}
+
+function SoilNow() {
+  const soil = useSoil()
+  const zones = useZones().data
+  if (!soil.data || !zones) return <Card title="Soil moisture">{soil.error ? <ErrorNote>{soil.error.message}</ErrorNote> : <Loading />}</Card>
+  return (
+    <Card title="Soil moisture" action={<Link to="/soil" className="text-sm font-medium text-accent">More</Link>}>
+      {soil.data.some((s) => s.known) ? (
+        <ul className="space-y-3">{soil.data.map((s) => <li key={s.zone}><Meter soil={s} name={nameOf(zones, s.zone)} /></li>)}</ul>
+      ) : <p className="text-soft">This needs the garden's weather.</p>}
+    </Card>
+  )
 }
 
 function WaterUse() {

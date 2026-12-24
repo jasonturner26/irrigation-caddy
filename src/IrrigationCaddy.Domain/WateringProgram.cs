@@ -6,6 +6,8 @@ public enum ProgramKind
     Minutes,
     /// <summary>Every zone gets a depth of water per week. The app works out the minutes and counts rain towards it.</summary>
     WeeklyTarget,
+    /// <summary>Zones run only when their soil is getting dry, and long enough to fill it up.</summary>
+    ByNeed,
 }
 
 /// <param name="Minutes">Used by <see cref="ProgramKind.Minutes"/>.</param>
@@ -16,6 +18,7 @@ public sealed record ProgramZone(int Zone, int Minutes, double WeeklyMillimetres
 public sealed class WateringProgram
 {
     public const int MaxNameLength = 40;
+    public const int SplitBySoil = -1;
 
     public Guid Id { get; set; } = Guid.NewGuid();
     public string Name { get; set; } = "";
@@ -40,8 +43,13 @@ public sealed class WateringProgram
     /// <summary>A run that has to wait, for example for wind, is dropped at this time of day.</summary>
     public TimeOnly KeepTryingUntil { get; set; } = new(21, 0);
     public bool UseWeather { get; set; } = true;
+    /// <summary>The minutes are meant for the height of summer. They shrink when plants need less.</summary>
+    public bool Seasonal { get; set; }
+    /// <summary>Notes what it would do, without watering.</summary>
+    public bool Rehearsal { get; set; }
     public int RestSeconds { get; set; }
-    /// <summary>Splits longer runs into parts of this many minutes so that the water sinks in. 0 for never.</summary>
+    /// <summary>Splits longer runs into parts of this many minutes so that the water sinks in. 0 for never, and
+    /// <see cref="SplitBySoil"/> for what each zone's soil and slope take.</summary>
     public int SplitMinutes { get; set; }
     /// <summary>The least time between two parts in the same zone.</summary>
     public int SoakMinutes { get; set; } = 30;
@@ -60,7 +68,7 @@ public sealed class WateringProgram
         if (EveryNDays > 1 && Parity != DayParity.Any) return "Choose either odd or even dates or an interval, not both.";
         if (From > Until) return "The last date is before the first.";
         if (RestSeconds is < 0 or > 3600) return "A rest can be up to 60 minutes.";
-        if (SplitMinutes is < 0 or > 240 || SoakMinutes is < 0 or > 60) return "Parts can be up to 240 minutes and soaking up to 60.";
+        if (SplitMinutes is < SplitBySoil or > 240 || SoakMinutes is < 0 or > 60) return "Parts can be up to 240 minutes and soaking up to 60.";
         return null;
     }
 

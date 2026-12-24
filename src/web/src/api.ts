@@ -37,7 +37,30 @@ export interface Zone {
   windRule: 'Usual' | 'Own' | 'None'
   ownWindLimit: number | null
   covered: boolean
+  ground: Ground
 }
+
+export interface Ground {
+  plant: 'Lawn' | 'Vegetables' | 'Flowers' | 'Shrubs' | 'Trees' | null
+  soil: 'Sand' | 'SandyLoam' | 'Loam' | 'ClayLoam' | 'Clay'
+  sun: 'Full' | 'Part' | 'Shade'
+  slope: 'Flat' | 'Gentle' | 'Steep'
+  rootDepthCm: number | null
+  needPercent: number
+}
+
+/** Moisture runs from 0, as dry as plants can get it, to 1, all that the soil can hold. */
+export type Soil = { zone: number } & ({ known: false } | {
+  known: true
+  moisture: number
+  dryAt: number
+  dryInDays: number | null
+  minutesToFill: number
+  partMinutes: number | null
+  checkedAtUtc: string | null
+  history: { date: string; moisture: number; rain: number; watered: number }[]
+  ahead: number[]
+})
 
 export type ZoneType = 'Spray' | 'Rotor' | 'Drip' | 'Other'
 
@@ -176,7 +199,7 @@ export interface Program {
   id: string
   name: string
   enabled: boolean
-  kind: 'Minutes' | 'WeeklyTarget'
+  kind: 'Minutes' | 'WeeklyTarget' | 'ByNeed'
   /** In watering order. */
   zones: ProgramZone[]
   days: Day[]
@@ -189,7 +212,10 @@ export interface Program {
   pausedUntil: string | null
   keepTryingUntil: string
   useWeather: boolean
+  seasonal: boolean
+  rehearsal: boolean
   restSeconds: number
+  /** 0 for never, -1 for what each zone's soil takes. */
   splitMinutes: number
   soakMinutes: number
 }
@@ -213,7 +239,7 @@ export interface ProgramRun {
   plannedAtUtc: string
   startedAtUtc: string | null
   byHand: boolean
-  state: 'Waiting' | 'Running' | 'Done' | 'Skipped' | 'Stopped' | 'Failed'
+  state: 'Waiting' | 'Running' | 'Done' | 'Skipped' | 'Stopped' | 'Failed' | 'Rehearsed'
   reason: string | null
   zones: { zone: number; minutes: number; minutesLeft: number; note: string | null }[]
 }
@@ -225,6 +251,8 @@ export interface Rules {
   recentRain: number | null
   comingRain: number | null
   freeze: number | null
+  waterPercent: number
+  peakNeed: number
   allowedDays: Day[]
   allowedParity: Parity
   notFrom: string | null

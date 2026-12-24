@@ -27,6 +27,8 @@ public sealed class Zone
     public double? OwnWindLimit { get; set; }
     /// <summary>For zones under a roof or in a greenhouse.</summary>
     public bool Covered { get; set; }
+    /// <summary>Plants, soil and sun, for watering by need.</summary>
+    public ZoneGround Ground { get; set; } = new();
     /// <summary>Optional. How much water the zone uses.</summary>
     public double? LitresPerMinute { get; set; }
     /// <summary>Optional. How deep the zone waters in an hour.</summary>

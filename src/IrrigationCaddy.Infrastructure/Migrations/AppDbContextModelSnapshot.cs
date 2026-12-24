@@ -271,7 +271,13 @@ namespace IrrigationCaddy.Infrastructure.Migrations
                     b.Property<DateOnly?>("PausedUntil")
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("Rehearsal")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int>("RestSeconds")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("Seasonal")
                         .HasColumnType("INTEGER");
 
                     b.Property<int>("SoakMinutes")
@@ -353,6 +359,10 @@ namespace IrrigationCaddy.Infrastructure.Migrations
 
                     b.Property<int>("DefaultMinutes")
                         .HasColumnType("INTEGER");
+
+                    b.Property<string>("Ground")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
 
                     b.Property<bool>("InUse")
                         .HasColumnType("INTEGER");

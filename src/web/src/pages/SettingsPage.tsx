@@ -30,7 +30,7 @@ export function SettingsPage() {
         <p role="status" className="rounded-xl bg-tint px-4 py-3">You still sign in with the name {user.email}. Add your email under Your account.</p>
       )}
       <Winter />
-      <Fold title="Zones" hint="Names, types, usual times, wind and water rates">
+      <Fold title="Zones" hint="Names, types, usual times, plants, soil and wind">
         <ZonesForm key={`${s.controllerAddress} ${s.units} ${zones.data.length}`} zones={zones.data} settings={s} rates label="Save zones" />
       </Fold>
       <Fold title="Wind, rain and watering rules" hint="When programs wait or skip"><RulesForm settings={s} /></Fold>

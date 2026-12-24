@@ -23,7 +23,8 @@ public static class RunPlan
     /// Splits long runs into parts and takes turns between zones, so that water sinks in while the others run.
     /// Rests are added only where the other zones don't take long enough.
     /// </summary>
-    public static SequenceRequest Build(IReadOnlyList<RunZone> zones, int splitMinutes, int soakMinutes, int restSeconds, RunOrigin origin)
+    /// <param name="longestPart">The longest a zone may run at once, or 0 for no limit.</param>
+    public static SequenceRequest Build(IReadOnlyList<RunZone> zones, Func<int, int> longestPart, int soakMinutes, int restSeconds, RunOrigin origin)
     {
         var left = zones.Select(z => (z.Zone, Minutes: Math.Max(1, (int)Math.Round(z.MinutesLeft, MidpointRounding.AwayFromZero)))).ToList();
         var steps = new List<ZoneRun>();
@@ -35,7 +36,7 @@ public static class RunPlan
             var next = new List<(int Zone, int Minutes)>();
             foreach (var (zone, minutes) in left)
             {
-                var part = Part(minutes, splitMinutes);
+                var part = Part(minutes, longestPart(zone));
                 var rest = steps.Count == 0 ? 0 : restSeconds;
                 if (endedAt.TryGetValue(zone, out var ended)) rest = Math.Max(rest, ended + soakMinutes * 60 - clock);
                 steps.Add(new ZoneRun(zone, part));
