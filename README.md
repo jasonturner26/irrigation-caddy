@@ -20,11 +20,128 @@ works on phones. Everything it uses is free.
 - Limits for wind, gusts, rain and frost, and local rules such as odd dates or no watering at midday
 - Master valve and rain sensor settings, history, and a winter mode that keeps everything off
 
+![The dashboard, with wind, weather, a watering graph and quick starts](docs/images/dashboard.png)
+
+**New here? Go to [Install, step by step](#install-step-by-step).** No experience with Docker is needed.
+
 > **Early version.** It has been tested much more with a pretend controller than with real ones. Reports are welcome.
 
-## Install
+## Install, step by step
 
-You need Docker, and a controller that this computer can reach.
+It takes about 20 minutes. You copy a few commands and then answer questions in your browser.
+
+### 1. Check that you have what it needs
+
+- **An Irrigation Caddy that is on your home network.** You need its address, which is the one you type in a browser
+  to open its own page, such as `192.168.1.50`. If you don't know it, look for the controller in the list of
+  connected devices in your router's app or web page. Open the address in a browser: if the controller's page appears, it's right.
+- **A computer that stays on**, on the same network. A Windows PC, a Mac, a Linux box, a home server or a
+  Raspberry Pi with a 64-bit system will do. When this computer is off or asleep, programs don't water.
+
+Ask your router to always give the controller the same address (often called a *DHCP reservation*). Otherwise the app can lose it.
+
+### 2. Install Docker
+
+Docker is a free program that runs apps like this one in a sealed box, called a *container*.
+
+<details>
+<summary><b>Windows</b></summary>
+
+1. Download [Docker Desktop for Windows](https://docs.docker.com/desktop/setup/install/windows-install/) and run the installer. Keep
+   the suggested choices and restart if it asks.
+2. Open **Docker Desktop** from the Start menu, accept the terms, and wait until it says that the engine is running. You can skip signing in.
+3. In its settings, under **General**, switch on starting Docker Desktop when you sign in.
+4. In the Windows power settings, stop the PC from going to sleep.
+5. Open a terminal for the next steps: press Start, type `PowerShell` and press Enter.
+
+</details>
+<details>
+<summary><b>Mac</b></summary>
+
+1. Download [Docker Desktop for Mac](https://docs.docker.com/desktop/setup/install/mac-install/). Choose Apple silicon or Intel: the Apple
+   menu, **About This Mac**, says which you have.
+2. Open the file, drag Docker to Applications and start it. Wait until it says that the engine is running.
+3. In its settings, under **General**, switch on starting Docker Desktop when you sign in.
+4. In System Settings, stop the Mac from going to sleep. If macOS asks whether Docker may find devices on your local network, allow it.
+5. Open a terminal for the next steps: press Command and Space, type `Terminal` and press Enter.
+
+</details>
+<details>
+<summary><b>Linux or Raspberry Pi</b></summary>
+
+In a terminal, run Docker's own [install script](https://docs.docker.com/engine/install/), then let your account use Docker:
+
+```sh
+curl -fsSL https://get.docker.com | sudo sh
+sudo usermod -aG docker $USER
+```
+
+Log out and in again so that the second line takes effect. Docker starts by itself with the computer.
+
+</details>
+
+**Check it.** In the terminal, type this and press Enter:
+
+```sh
+docker run --rm hello-world
+```
+
+You should see "Hello from Docker!". If not, make sure that Docker Desktop is open, then try again.
+
+### 3. Start the app
+
+Choose **one** way. Both keep your data in the same place, so you can change your mind later.
+
+#### Way A: from Docker Hub (easiest)
+
+Copy this whole line into the terminal and press Enter:
+
+```sh
+docker run -d --name irrigation-caddy --restart unless-stopped -p 8080:8080 -v irrigation-caddy_irrigation-data:/data jasonturner26/irrigation-caddy:latest
+```
+
+<details>
+<summary>What does that line mean?</summary>
+
+| Part | Meaning |
+| --- | --- |
+| `-d` | Run in the background |
+| `--name irrigation-caddy` | What to call it in other commands |
+| `--restart unless-stopped` | Start again after a crash or a restart |
+| `-p 8080:8080` | Open the app at port 8080. To use another port, change the first number |
+| `-v irrigation-caddy_irrigation-data:/data` | Keep your settings and history outside the container, so that updates don't lose them |
+| `jasonturner26/irrigation-caddy:latest` | The app, in its newest released version |
+
+</details>
+<details>
+<summary>I'd rather use Docker Compose, Portainer or a NAS</summary>
+
+Use this as `compose.yaml`, or paste it as a new stack:
+
+```yaml
+name: irrigation-caddy
+services:
+  irrigation:
+    image: jasonturner26/irrigation-caddy:latest
+    container_name: irrigation-caddy
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    volumes:
+      - irrigation-data:/data
+
+volumes:
+  irrigation-data:
+    name: irrigation-caddy_irrigation-data
+```
+
+Start it with `docker compose up -d`. Update it with `docker compose pull`, then `docker compose up -d`.
+
+</details>
+
+#### Way B: build it from the source code
+
+Install [Git](https://git-scm.com/downloads) first. Then run these lines one at a time. The last one takes a few minutes the first time.
 
 ```sh
 git clone https://github.com/jasonturner26/irrigation-caddy.git
@@ -32,11 +149,110 @@ cd irrigation-caddy
 docker compose up -d --build
 ```
 
-Open `http://<this computer>:8080`. The first visit walks you through creating your account, choosing units and a time
-zone, finding the controller, naming your zones and setting where the garden is. Do this straight away, since whoever
-opens the page first creates the first account.
+### 4. Open it and answer the questions
 
-To update, run `git pull` and the last command again. Everything is kept in the `irrigation-data` volume, so back that up.
+On the same computer, open **<http://localhost:8080>**. Do this straight away, because whoever opens the page first creates the
+first account. The app then asks for:
+
+1. **Your account.** Your email is what you sign in with. The password needs at least 10 characters. Keep it somewhere safe, because
+   the app can't send you a new one.
+2. **Units and time.** Metric or imperial, and your time zone.
+3. **Your controller.** Type the address from step 1, press **Find controller**, then **Use this controller**.
+4. **Your zones.** Name each one and say what it waters with. Untick those with nothing connected.
+5. **Where your garden is.** Search for your town. The weather comes from this.
+6. **A second weather source.** Optional. Press **Finish without a key**.
+
+### 5. Try it
+
+1. Open **Run now**, pick one zone and water it for a minute. Look outside: is it the right one?
+2. Open **Programs** to set up regular watering. If your controller holds programs of its own, the page offers to move them over.
+   Until you do, they water as well.
+3. Not sure yet? Switch on **Rehearse only** in a program. It then notes what it would do and waters nothing.
+
+### 6. Put it on your phone
+
+1. Find the address of the computer that runs the app. On Windows, type `ipconfig` in the terminal and look for *IPv4 Address*. On a Mac, it is
+   in System Settings under your network's details. On Linux, type `hostname -I` and take the first one.
+2. On your phone, on the same Wi-Fi, open `http://` + that address + `:8080`, for example `http://192.168.1.20:8080`.
+3. Add it to your home screen from the browser's share or menu button.
+
+To use it away from home, read [Keep the controller off the internet](#keep-the-controller-off-the-internet) first.
+
+## Look after it
+
+**Update.** Your settings and history stay. If you chose way A, run these, then the long line from step 3 again:
+
+```sh
+docker pull jasonturner26/irrigation-caddy:latest
+docker rm -f irrigation-caddy
+```
+
+If you chose way B, run these in the `irrigation-caddy` folder:
+
+```sh
+git pull
+docker compose up -d --build
+```
+
+**Back up.** This saves everything to `irrigation-backup.tar.gz` in the folder that the terminal is in. The app is stopped meanwhile. The file
+holds your account and any keys you entered, so keep it private.
+
+```sh
+docker stop irrigation-caddy
+docker run --rm -v irrigation-caddy_irrigation-data:/data -v "${PWD}:/backup" alpine tar czf /backup/irrigation-backup.tar.gz -C /data .
+docker start irrigation-caddy
+```
+
+**Restore, or move to another computer.** Do steps 2 and 3 there, go to the folder with the backup file, then run this. It replaces what is there:
+
+```sh
+docker stop irrigation-caddy
+docker run --rm -v irrigation-caddy_irrigation-data:/data -v "${PWD}:/backup" alpine sh -c "rm -rf /data/* && tar xzf /backup/irrigation-backup.tar.gz -C /data"
+docker start irrigation-caddy
+```
+
+**Remove it.** The last line deletes your settings and history for good.
+
+```sh
+docker rm -f irrigation-caddy
+docker volume rm irrigation-caddy_irrigation-data
+```
+
+## If something goes wrong
+
+| What you see | What to do |
+| --- | --- |
+| `Cannot connect to the Docker daemon`, or `error during connect` | Docker isn't running. Open Docker Desktop and wait until it has started. |
+| `permission denied` with Docker on Linux | Log out and in again after step 2, or put `sudo` before the command. |
+| `port is already allocated` | Something else uses port 8080. Run `docker rm -f irrigation-caddy`, then start again with `-p 8081:8080` and open port 8081. In way B, change `"8080:8080"` in `compose.yaml`. |
+| `The container name "/irrigation-caddy" is already in use` | It is already installed. Run `docker rm -f irrigation-caddy`, then start it again. Your data stays. |
+| The page doesn't open | Wait half a minute, then run `docker ps`. It should list `irrigation-caddy` as *healthy*. If not, run `docker logs irrigation-caddy` to see why. |
+| It opens on the computer but not on the phone | Check that both are on the same network, not a guest Wi-Fi, and that the address starts with `http://`. On Windows, allow Docker Desktop through the firewall. |
+| The controller isn't found | Open its address in a browser on the computer that runs the app. If its own page doesn't appear there, the address is wrong or the controller is offline. |
+| The app asks you to set it up again after an update | See the next section. Your data is probably in an older volume. |
+| Way B stops with `MSB1009: Project file does not exist` | Your copy of the code is from before the app was rewritten. Clone it again into a new, empty folder. If its data matters, see the next section too. |
+| You forgot your password | Someone else with an account can remove yours and add it again, in Settings under People. |
+
+Still stuck? [Open an issue](https://github.com/jasonturner26/irrigation-caddy/issues) with what you did and what
+`docker logs irrigation-caddy` says. Remove anything private first.
+
+### If you installed it before version 0.8.1
+
+Way B used to name the data after the folder it was in. If your folder was called `irrigation-caddy`, nothing changes. Otherwise,
+copy your data over once:
+
+1. Run `docker ps`. If an older copy is listed under another name, run `docker rm -f` followed by that name.
+2. Run `docker volume ls` and find the older name that ends in `_irrigation-data`.
+3. Start the new version as in step 3, but don't set it up.
+4. Run this, with that older name in place of `OLD-NAME`:
+
+```sh
+docker stop irrigation-caddy
+docker run --rm -v OLD-NAME:/from:ro -v irrigation-caddy_irrigation-data:/to alpine sh -c "rm -rf /to/* && cp -a /from/. /to/"
+docker start irrigation-caddy
+```
+
+The older volume is left as it was.
 
 ## Keep the controller off the internet
 
@@ -106,6 +322,9 @@ cd src/web && npm install && npm run dev        # the web app, with live reload
 | `Controllers.Simulator` | The pretend controller | `Application` |
 | `Infrastructure` | The SQLite database, the weather services and the ways to send alerts | `Application` |
 | `Api` | HTTP, sign-in and start-up | Everything |
+
+Every pull request is tested, and its Docker image is built and started on both Intel/AMD and ARM. How versions reach
+Docker Hub is in [docs/releasing.md](docs/releasing.md).
 
 How the Irrigation Caddy behaves is described in
 [docs/irrigation-caddy-protocol.md](docs/irrigation-caddy-protocol.md). To use the simulator in Docker, set the environment
