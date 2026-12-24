@@ -17,6 +17,45 @@ namespace IrrigationCaddy.Infrastructure.Migrations
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "10.0.16");
 
+            modelBuilder.Entity("IrrigationCaddy.Domain.AccessKey", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Hash")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("LastUsedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("MayChange")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("MayWater")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Hash")
+                        .IsUnique();
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("AccessKeys");
+                });
+
             modelBuilder.Entity("IrrigationCaddy.Domain.AppSettings", b =>
                 {
                     b.Property<int>("Id")
@@ -391,6 +430,15 @@ namespace IrrigationCaddy.Infrastructure.Migrations
                     b.HasKey("Number");
 
                     b.ToTable("Zones");
+                });
+
+            modelBuilder.Entity("IrrigationCaddy.Domain.AccessKey", b =>
+                {
+                    b.HasOne("IrrigationCaddy.Domain.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 #pragma warning restore 612, 618
         }

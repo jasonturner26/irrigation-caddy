@@ -45,6 +45,18 @@ internal sealed class NtfyRoute(HttpClient? http = null) : IAlertRoute
         new { topic = user.Alerts.NtfyTopic, title = alert.Title, message = alert.Text, tags = new[] { alert.Kind == AlertKind.Problem ? "warning" : "potted_plant" }, priority = alert.Kind == AlertKind.Problem ? 4 : 3 }, ct), ct);
 }
 
+/// <summary>Calls an address of the user's own choice.</summary>
+internal sealed class WebhookRoute(TimeProvider time, HttpClient? http = null) : IAlertRoute
+{
+    private readonly HttpClient _http = http ?? Sending.Http;
+
+    public string Name => "webhook";
+    public bool Reaches(User user, DeliverySettings delivery) => user.Alerts.WebAddress is not null;
+
+    public Task SendAsync(User user, Alert alert, DeliverySettings delivery, CancellationToken ct = default) => Sending.TryAsync("The webhook", () => _http.PostAsJsonAsync(user.Alerts.WebAddress,
+        new { kind = alert.Kind.ToString(), title = alert.Title, text = alert.Text, atUtc = time.GetUtcNow().UtcDateTime }, ct), ct);
+}
+
 /// <summary>Messages to browsers and to the app on a phone's Home Screen. Browsers allow this only over HTTPS.</summary>
 internal sealed class PushRoute(IServiceScopeFactory scopes) : IAlertRoute
 {

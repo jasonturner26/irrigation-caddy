@@ -10,13 +10,15 @@ works on phones. Everything it uses is free.
   the depth of water a zone needs per week, or let the soil decide.
 - **Soil moisture without a sensor**, estimated for each zone from its plants, soil, rain, sun, wind and watering
 - **Rehearsals** that note what a program would do and water nothing
-- **Alerts** on iPhone and Android with [ntfy](https://ntfy.sh), in browsers and by email
+- **Setup by talking to an AI.** An assistant such as Claude interviews you, then sets up zones, rules and programs
+- **Siri and other shortcuts**, with access keys that do only what you allow
+- **Alerts** on iPhone and Android with [ntfy](https://ntfy.sh), in browsers, by email and to a webhook
 - **Reports** by zone, day, week and month, with rain and wind beside the watering, water saved by the weather, optional
   costs, a monthly summary and files for a spreadsheet
 - Limits for wind, gusts, rain and frost, and local rules such as odd dates or no watering at midday
 - Master valve and rain sensor settings, history, and a winter mode that keeps everything off
 
-> **Early version.** An AI-guided setup and Home Assistant come next.
+> **Early version.** Home Assistant comes next.
 
 ## Install
 
@@ -46,6 +48,20 @@ Never forward a port to it. To use the app away from home, choose one of these:
   run still ends by itself, because the controller times it.
 
 A reverse proxy must pass WebSockets through for live updates. Alerts in a browser need HTTPS. ntfy and email don't.
+
+## Assistants and shortcuts
+
+Settings, Assistants and shortcuts has the steps. The app speaks the
+[Model Context Protocol](https://modelcontextprotocol.io) at `/mcp`. An assistant asks you to sign in and agree, and then
+gets an access key, which you can remove at any time. Claude's app and website reach only addresses that are on the
+internet with HTTPS. Claude Code works at home too:
+
+```sh
+claude mcp add --transport http garden http://<this computer>:8080/mcp
+```
+
+Keys also open the web API, with the header `Authorization: Bearer <key>`: for example `POST /api/quick-starts/<id>/run`,
+`POST /api/programs/<id>/run` and `DELETE /api/runs/current`. No key can reach accounts, passwords or alert settings.
 
 ## Good to know
 

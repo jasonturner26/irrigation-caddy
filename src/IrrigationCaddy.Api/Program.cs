@@ -12,6 +12,7 @@ using IrrigationCaddy.Application.Weather;
 using IrrigationCaddy.Controllers.IrrigationCaddy;
 using IrrigationCaddy.Controllers.Simulator;
 using IrrigationCaddy.Infrastructure;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.DataProtection;
@@ -55,8 +56,15 @@ services.AddScoped<SoilService>();
 services.AddSingleton<MonthlySummary>();
 services.AddHostedService<SummaryMonitor>();
 services.AddScoped<AccountService>();
+services.AddScoped<GardenEditor>();
+services.AddScoped<KeyService>();
+services.AddSingleton<AppSignIn>();
+services.AddGardenTools();
 
-services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(o =>
+services.AddAuthentication(KeyHandler.CookieOrKey)
+    .AddPolicyScheme(KeyHandler.CookieOrKey, null, o => o.ForwardDefaultSelector = context => KeyHandler.FindKey(context.Request) is null ? CookieAuthenticationDefaults.AuthenticationScheme : KeyHandler.Scheme)
+    .AddScheme<AuthenticationSchemeOptions, KeyHandler>(KeyHandler.Scheme, null)
+    .AddCookie(o =>
 {
     o.Cookie.Name = "irrigation";
     o.Cookie.HttpOnly = true;
@@ -69,7 +77,7 @@ services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).Ad
     o.Events.OnRedirectToAccessDenied = c => { c.Response.StatusCode = StatusCodes.Status403Forbidden; return Task.CompletedTask; };
 });
 // Everything needs a signed-in user unless it says otherwise.
-services.AddAuthorizationBuilder().SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
+services.AddAuthorizationBuilder().AddKeyPolicies().SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
 
 services.AddRateLimiter(o =>
 {
@@ -104,10 +112,12 @@ app.UseRouting();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
+app.UseKeyLimits();
 // A form on another website can't add this header, so it can't send commands with the user's cookie.
 app.Use(async (context, next) =>
 {
-    var changesSomething = !HttpMethods.IsGet(context.Request.Method) && !HttpMethods.IsHead(context.Request.Method);
+    // Keys aren't sent by a browser on its own, so they need no such proof.
+    var changesSomething = context.User.Identity?.AuthenticationType != KeyHandler.Scheme && !HttpMethods.IsGet(context.Request.Method) && !HttpMethods.IsHead(context.Request.Method);
     if (changesSomething && context.Request.Path.StartsWithSegments("/api") && !context.Request.Headers.ContainsKey("X-Requested-With"))
     {
         await Results.Problem("The X-Requested-With header is missing.", statusCode: 400).ExecuteAsync(context);
@@ -117,6 +127,8 @@ app.Use(async (context, next) =>
 });
 
 app.MapApi();
+app.MapAppSignIn();
+app.MapMcp(McpAddress.Path).RequireAuthorization(KeyHandler.Policy);
 app.MapHub<LiveHub>("/live");
 app.MapFallbackToFile("index.html").AllowAnonymous();
 

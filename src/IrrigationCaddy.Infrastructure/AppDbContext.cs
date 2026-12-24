@@ -12,6 +12,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     private const string SettingsKey = "Id";
 
     public DbSet<User> Users => Set<User>();
+    public DbSet<AccessKey> AccessKeys => Set<AccessKey>();
     public DbSet<Zone> Zones => Set<Zone>();
     public DbSet<WateringRun> Runs => Set<WateringRun>();
     public DbSet<QuickStart> QuickStarts => Set<QuickStart>();
@@ -34,6 +35,11 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             e.Property(u => u.Name).UseCollation("NOCASE");
             AsJson(e.Property(u => u.Alerts));
             e.HasIndex(u => u.Email).IsUnique();
+        });
+        model.Entity<AccessKey>(e =>
+        {
+            e.HasIndex(k => k.Hash).IsUnique();
+            e.HasOne<User>().WithMany().HasForeignKey(k => k.UserId).OnDelete(DeleteBehavior.Cascade);
         });
         model.Entity<Zone>(e =>
         {

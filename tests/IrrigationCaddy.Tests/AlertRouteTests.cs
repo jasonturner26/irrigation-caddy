@@ -42,6 +42,19 @@ public sealed class AlertRouteTests
     }
 
     [Fact]
+    public async Task A_webhook_gets_the_alert_as_data()
+    {
+        var (server, address) = Listen();
+        using var _ = server;
+        var sending = new WebhookRoute(TimeProvider.System).SendAsync(Ann(new() { WebAddress = address + "hook" }), Windy, new(), Ct);
+        var request = await server.GetContextAsync();
+        var body = (await JsonDocument.ParseAsync(request.Request.InputStream, cancellationToken: Ct)).RootElement;
+        request.Response.Close();
+        await sending;
+        Assert.Equal(("/hook", Windy.Kind.ToString(), Windy.Title, Windy.Text), (request.Request.Url!.AbsolutePath, body.GetProperty("kind").GetString(), body.GetProperty("title").GetString(), body.GetProperty("text").GetString()));
+    }
+
+    [Fact]
     public async Task A_refusal_becomes_a_message_fit_to_show()
     {
         var (server, address) = Listen();

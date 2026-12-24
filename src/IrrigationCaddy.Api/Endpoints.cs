@@ -25,7 +25,7 @@ public sealed record ZoneEdit(
 public static class Endpoints
 {
     public const string SignInLimit = "sign-in";
-    private static readonly string Version = typeof(Endpoints).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion.Split('+')[0];
+    public static readonly string Version = typeof(Endpoints).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion.Split('+')[0];
 
     // Commands to the controller are given CancellationToken.None: closing the browser must not leave one half done.
 
@@ -34,6 +34,7 @@ public static class Endpoints
         var api = app.MapGroup("/api");
         api.MapGet("/health", () => new { status = "ok" }).AllowAnonymous();
         MapAccounts(api);
+        api.MapAccess();
         MapSettings(api);
         MapWatering(api);
         MapWeather(api);
@@ -121,19 +122,9 @@ public static class Endpoints
             };
         });
 
-        api.MapPut("/settings", async (Preferences edit, ISettingsStore settings, WateringService watering) =>
+        api.MapPut("/settings", async (Preferences edit, GardenEditor garden) =>
         {
-            if (!TimeZoneInfo.TryFindSystemTimeZoneById(edit.TimeZone ?? "", out _)) throw new InvalidInputException("Choose a time zone from the list.");
-            if (edit.MaxRunMinutes is < 1 or > 720) throw new InvalidInputException("The longest run must be 1 to 720 minutes.");
-            await settings.UpdateAsync(s =>
-            {
-                s.Units = edit.Units;
-                s.ClockFormat = edit.ClockFormat;
-                s.TimeZone = edit.TimeZone!;
-                s.MaxRunMinutes = edit.MaxRunMinutes;
-                s.KeepControllerClockCorrect = edit.KeepControllerClockCorrect;
-            });
-            watering.CheckHealthSoon();
+            await garden.SavePreferencesAsync(edit);
             return Results.NoContent();
         });
 
@@ -149,73 +140,54 @@ public static class Endpoints
             return Results.NoContent();
         });
 
-        api.MapGet("/zones", (IZoneStore zones, CancellationToken ct) => zones.GetAllAsync(ct));
+        api.MapGet("/zones", (IZoneStore zones, CancellationToken ct) => zones.GetAllAsync(ct)).ForKeys(KeyPower.Read);
 
-        api.MapPut("/zones", async (IReadOnlyList<ZoneEdit> edits, IZoneStore zones, ISettingsStore settings) =>
+        api.MapPut("/zones", async (IReadOnlyList<ZoneEdit> edits, GardenEditor garden) =>
         {
-            var max = (await settings.GetAsync()).MaxRunMinutes;
-            var all = await zones.GetAllAsync();
-            if (!edits.Select(e => e.Number).Order().SequenceEqual(all.Select(z => z.Number))) throw new InvalidInputException("The list of zones has changed. Reload the page.");
-            foreach (var edit in edits)
-            {
-                var name = edit.Name?.Trim() ?? "";
-                if (name.Length is < 1 or > Zone.MaxNameLength) throw new InvalidInputException($"Zone {edit.Number} needs a name of up to {Zone.MaxNameLength} characters.");
-                if (edit.LitresPerMinute is <= 0 or > 1000 || edit.MillimetresPerHour is <= 0 or > 500) throw new InvalidInputException($"The water rates for {name} don't look right.");
-                if (edit.WindRule == WindRule.Own && edit.OwnWindLimit is null or < 1 or > 150) throw new InvalidInputException($"Give {name} a wind limit.");
-                if (edit.Ground?.Validate() is { } problem) throw new InvalidInputException($"{name}: {problem}");
-                if (edit.DefaultMinutes < 1 || edit.DefaultMinutes > max) throw new InvalidInputException($"{name} can run for 1 to {max} minutes.");
-            }
-            await zones.ReplaceAllAsync([.. edits.Select(e => new Zone
-            {
-                Number = e.Number, Name = e.Name!.Trim(), Type = e.Type, InUse = e.InUse, DefaultMinutes = e.DefaultMinutes,
-                LitresPerMinute = e.LitresPerMinute, MillimetresPerHour = e.MillimetresPerHour,
-                WindRule = e.WindRule, OwnWindLimit = e.WindRule == WindRule.Own ? e.OwnWindLimit : null, Covered = e.Covered,
-                // Someone may have checked the soil since this form was opened.
-                Ground = (e.Ground ?? new ZoneGround()) with { Reading = all.First(z => z.Number == e.Number).Ground.Reading },
-            })]);
+            await garden.SaveZonesAsync(edits);
             return Results.NoContent();
-        });
+        }).ForKeys(KeyPower.Change);
     }
 
     private static void MapWatering(RouteGroupBuilder api)
     {
-        api.MapGet("/status", (WateringService watering) => watering.Current);
+        api.MapGet("/status", (WateringService watering) => watering.Current).ForKeys(KeyPower.Read);
 
         api.MapPost("/runs", async (StartRequest request, WateringService watering, HttpContext context) =>
         {
             await watering.StartAsync(new SequenceRequest(request.Zones ?? [], request.RestSeconds, new RunOrigin(context.User.Identity!.Name), request.StartAt), CancellationToken.None);
             return Results.NoContent();
-        });
+        }).ForKeys(KeyPower.Water);
         api.MapPost("/runs/current/skip", async (WateringService watering) =>
         {
             await watering.SkipZoneAsync(CancellationToken.None);
             return Results.NoContent();
-        });
+        }).ForKeys(KeyPower.Water);
         api.MapPost("/runs/current/go", async (GoTo to, WateringService watering) =>
         {
             await watering.GoToAsync(to.Index, CancellationToken.None);
             return Results.NoContent();
-        });
+        }).ForKeys(KeyPower.Water);
         api.MapPost("/runs/current/pause", async (WateringService watering) =>
         {
             await watering.PauseAsync(CancellationToken.None);
             return Results.NoContent();
-        });
+        }).ForKeys(KeyPower.Water);
         api.MapPost("/runs/current/resume", async (WateringService watering) =>
         {
             await watering.ResumeAsync(CancellationToken.None);
             return Results.NoContent();
-        });
+        }).ForKeys(KeyPower.Water);
         api.MapPost("/runs/current/extend", async (Extend by, WateringService watering) =>
         {
             await watering.ExtendAsync(by.Minutes, CancellationToken.None);
             return Results.NoContent();
-        });
+        }).ForKeys(KeyPower.Water);
         api.MapDelete("/runs/current", async (WateringService watering) =>
         {
             await watering.StopAllAsync(CancellationToken.None);
             return Results.NoContent();
-        });
+        }).ForKeys(KeyPower.Water);
 
         api.MapPut("/controller/power", async (Switch value, WateringService watering) =>
         {
@@ -229,7 +201,7 @@ public static class Endpoints
         });
 
         api.MapGet("/history", (IRunStore runs, DateTime? before, CancellationToken ct) =>
-            runs.GetRecentAsync(before?.ToUniversalTime(), 50, ct));
+            runs.GetRecentAsync(before?.ToUniversalTime(), 50, ct)).ForKeys(KeyPower.Read);
     }
 
     private static void MapWeather(RouteGroupBuilder api)
@@ -253,25 +225,14 @@ public static class Endpoints
                 hours = report?.Hours.Where(h => h.EndUtc > now && h.StartUtc < now.AddHours(48)),
                 days = report is null ? null : WeatherDay.From(report.Hours, zone).Where(d => d.Date >= today).Take(7),
             };
-        });
+        }).ForKeys(KeyPower.Read);
 
         api.MapGet("/places", (string name, IPlaceFinder places, CancellationToken ct) =>
             name.Trim().Length < 2 ? throw new InvalidInputException("Type at least two letters.") : places.FindAsync(name.Trim(), ct));
 
-        api.MapPut("/location", async (LocationEdit edit, ISettingsStore settings, WeatherService weather, WateringService watering) =>
+        api.MapPut("/location", async (LocationEdit edit, GardenEditor garden) =>
         {
-            if (edit is { Latitude: null } or { Longitude: null } or { Latitude: < -90 or > 90 } or { Longitude: < -180 or > 180 })
-                throw new InvalidInputException("The latitude must be -90 to 90 and the longitude -180 to 180.");
-            if (edit.Name?.Length > 200) throw new InvalidInputException("That place name is too long.");
-            await settings.UpdateAsync(s =>
-            {
-                s.Latitude = edit.Latitude;
-                s.Longitude = edit.Longitude;
-                s.PlaceName = string.IsNullOrWhiteSpace(edit.Name) ? null : edit.Name.Trim();
-                if (edit.TimeZone is { } zone && TimeZoneInfo.TryFindSystemTimeZoneById(zone, out _)) s.TimeZone = zone;
-            });
-            watering.CheckHealthSoon();
-            await weather.RefreshAsync(CancellationToken.None);
+            await garden.SaveLocationAsync(edit);
             return Results.NoContent();
         });
 
@@ -295,7 +256,7 @@ public static class Endpoints
             return Results.NoContent();
         });
 
-        api.MapGet("/quick-starts", (IQuickStartStore store, CancellationToken ct) => store.GetAllAsync(ct));
+        api.MapGet("/quick-starts", (IQuickStartStore store, CancellationToken ct) => store.GetAllAsync(ct)).ForKeys(KeyPower.Read);
         api.MapPost("/quick-starts", async (NewQuickStart edit, IQuickStartStore store, ISettingsStore settings, IZoneStore zones) =>
         {
             var name = edit.Name?.Trim() ?? "";
@@ -307,6 +268,12 @@ public static class Endpoints
             await store.AddAsync(new QuickStart { Name = name, Zones = runs });
             return Results.NoContent();
         });
+        api.MapPost("/quick-starts/{id:guid}/run", async (Guid id, IQuickStartStore store, WateringService watering, HttpContext context) =>
+        {
+            if ((await store.GetAllAsync()).FirstOrDefault(q => q.Id == id) is not { } found) return Results.NotFound();
+            await watering.StartAsync(new SequenceRequest(found.Zones, 0, new RunOrigin(context.User.Identity!.Name)), CancellationToken.None);
+            return Results.NoContent();
+        }).ForKeys(KeyPower.Water);
         api.MapDelete("/quick-starts/{id:guid}", async (Guid id, IQuickStartStore store) =>
         {
             await store.RemoveAsync(id);

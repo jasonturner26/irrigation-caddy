@@ -23,6 +23,8 @@ public sealed record AlertChoices
     /// <summary>The topic in the ntfy app. Anyone who knows it can read the alerts.</summary>
     public string? NtfyTopic { get; init; }
     public bool ByEmail { get; init; }
+    /// <summary>A webhook: called with each alert as JSON, for home automation and the like.</summary>
+    public string? WebAddress { get; init; }
     public IReadOnlyList<PushDevice> Devices { get; init; } = [];
 }
 

@@ -49,6 +49,15 @@ export interface Ground {
   needPercent: number
 }
 
+export interface AccessKey {
+  id: string
+  name: string
+  mayWater: boolean
+  mayChange: boolean
+  createdAtUtc: string
+  lastUsedAtUtc: string | null
+}
+
 /** Moisture runs from 0, as dry as plants can get it, to 1, all that the soil can hold. */
 export type Soil = { zone: number } & ({ known: false } | {
   known: true
@@ -274,6 +283,7 @@ export interface Delivery {
 
 export interface Alerts {
   kinds: AlertKind[]
+  webAddress: string | null
   ntfyTopic: string | null
   byEmail: boolean
   devices: { name: string; endpoint: string }[]
