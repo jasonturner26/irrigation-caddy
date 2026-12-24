@@ -1,6 +1,11 @@
+# Builds the app from this folder. README.md has a version that takes it from Docker Hub instead.
+# The fixed names keep the data in one place, whatever this folder is called and however the app was installed.
+name: irrigation-caddy
+
 services:
   irrigation:
     build: .
+    container_name: irrigation-caddy
     restart: unless-stopped
     ports:
       - "8080:8080"
@@ -9,3 +14,4 @@ services:
 
 volumes:
   irrigation-data:
+    name: irrigation-caddy_irrigation-data

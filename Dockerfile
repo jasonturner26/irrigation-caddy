@@ -9,7 +9,9 @@ FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0 AS server
 WORKDIR /repo
 COPY Directory.Build.props global.json ./
 COPY src/ src/
-RUN dotnet publish src/IrrigationCaddy.Api -c Release -o /app
+# A release passes its own version. Otherwise the one in Directory.Build.props counts.
+ARG VERSION=
+RUN dotnet publish src/IrrigationCaddy.Api -c Release -o /app ${VERSION:+-p:Version=$VERSION}
 COPY --from=web /web /app/wwwroot
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
