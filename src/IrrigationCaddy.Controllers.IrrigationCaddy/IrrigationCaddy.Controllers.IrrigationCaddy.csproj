@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <InternalsVisibleTo Include="IrrigationCaddy.Tests" />
+    <ProjectReference Include="../IrrigationCaddy.Application/IrrigationCaddy.Application.csproj" />
+  </ItemGroup>
+</Project>
