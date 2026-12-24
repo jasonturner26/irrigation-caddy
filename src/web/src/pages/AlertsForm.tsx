@@ -34,7 +34,7 @@ const link = 'font-medium text-accent underline'
 const randomTopic = () => 'garden-' + [...crypto.getRandomValues(new Uint8Array(12))].map((b) => 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31]).join('')
 
 function Mine({ alerts, email }: { alerts: Alerts; email: string }) {
-  const [draft, setDraft] = useState({ kinds: alerts.kinds, ntfyTopic: alerts.ntfyTopic ?? '', byEmail: alerts.byEmail })
+  const [draft, setDraft] = useState({ kinds: alerts.kinds, ntfyTopic: alerts.ntfyTopic ?? '', byEmail: alerts.byEmail, webAddress: alerts.webAddress ?? '' })
   const [saved, setSaved] = useState(false)
   const { busy, error, run } = useAction()
   const change = (edit: Partial<typeof draft>) => { setSaved(false); setDraft((d) => ({ ...d, ...edit })) }
@@ -59,6 +59,10 @@ function Mine({ alerts, email }: { alerts: Alerts; email: string }) {
         {!draft.ntfyTopic && <Button onClick={() => change({ ntfyTopic: randomTopic() })}>Make one up</Button>}
       </div>
       <Switch label="By email" hint={alerts.delivery.canMail ? `To ${email}` : 'First set up a mail server, below.'} on={draft.byEmail && alerts.delivery.canMail} disabled={!alerts.delivery.canMail} onChange={(byEmail) => change({ byEmail })} />
+      <details>
+        <summary className="min-h-8 cursor-pointer text-sm font-medium text-accent">Webhook, for home automation</summary>
+        <Field label="Web address" type="url" value={draft.webAddress} hint="Called with a POST for each alert. The body is JSON with kind, title, text and atUtc." onChange={(e) => change({ webAddress: e.target.value })} />
+      </details>
       <SaveBar busy={busy !== null} saved={saved} error={error} label="Save alerts" />
     </form>
   )
@@ -95,7 +99,7 @@ function Test() {
       {results && (
         <div role="status" className="space-y-1">
           {results.length === 0 && <p>There is nowhere to send it yet. Set up one of the ways above and save.</p>}
-          {results.map((r) => <p key={r.route} className={r.problem ? 'text-bad' : ''}>{{ ntfy: 'ntfy', push: 'Browsers', email: 'Email' }[r.route] ?? r.route}: {r.problem ?? 'sent'}</p>)}
+          {results.map((r) => <p key={r.route} className={r.problem ? 'text-bad' : ''}>{{ ntfy: 'ntfy', push: 'Browsers', email: 'Email', webhook: 'Webhook' }[r.route] ?? r.route}: {r.problem ?? 'sent'}</p>)}
         </div>
       )}
     </div>

@@ -42,7 +42,7 @@ public static class InfrastructureServices
             .AddSingleton<IWarningSource, CanadianWarnings>()
             .AddSingleton<IWarningSource, AmericanWarnings>();
 
-        services.AddSingleton<IAlertRoute, NtfyRoute>().AddSingleton<IAlertRoute, PushRoute>().AddSingleton<IAlertRoute, MailRoute>()
+        services.AddSingleton<IAlertRoute, NtfyRoute>().AddSingleton<IAlertRoute, PushRoute>().AddSingleton<IAlertRoute, MailRoute>().AddSingleton<IAlertRoute, WebhookRoute>()
             .AddSingleton<ICheckIn, CheckIn>();
         return services;
     }

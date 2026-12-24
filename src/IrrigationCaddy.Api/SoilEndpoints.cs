@@ -6,47 +6,56 @@ namespace IrrigationCaddy.Api;
 
 public sealed record ReadingEdit(double? Moisture);
 
+/// <summary>Only this much is known without weather.</summary>
+public record SoilView(int Zone)
+{
+    public bool Known => this is KnownSoil;
+}
+
+/// <param name="Moisture">0 to 1.</param>
+/// <param name="DryAt">The moisture at which plants begin to suffer.</param>
+/// <param name="DryInDays">Days until it needs water, or null if that is beyond the forecast.</param>
+/// <param name="PartMinutes">How long it can water before water runs off, or null for as long as it likes.</param>
+/// <param name="Ahead">The moisture on each coming day if nothing waters.</param>
+public sealed record KnownSoil(
+    int Zone, double Moisture, double DryAt, int? DryInDays, int MinutesToFill, int? PartMinutes, DateTime? CheckedAtUtc,
+    IReadOnlyList<SoilDay> History, IReadOnlyList<double> Ahead) : SoilView(Zone);
+
 public static class SoilEndpoints
 {
     private const int DaysAhead = 7;
 
     public static void MapSoil(this RouteGroupBuilder api)
     {
-        api.MapGet("/soil", async (SoilService service, IZoneStore zones, CancellationToken ct) =>
-        {
-            var soil = await service.LoadAsync(ct);
-            return (await zones.GetAllAsync(ct)).Where(z => z.InUse).Select(z =>
-            {
-                var figures = SoilFigures.For(z);
-                var history = soil.History(z.Number);
-                if (soil.Missing(z.Number) is not { } missing) return new { zone = z.Number, known = false } as object;
-                var ahead = Enumerable.Range(1, DaysAhead).Select(d => soil.Ahead(z.Number, missing, soil.NowUtc, soil.NowUtc.AddDays(d))).ToList();
-                var dry = missing >= figures.Trigger ? 0 : ahead.FindIndex(m => m >= figures.Trigger) + 1;
-                return new
-                {
-                    zone = z.Number,
-                    known = true,
-                    moisture = 1 - missing / figures.Capacity,
-                    dryAt = 1 - figures.Trigger / figures.Capacity,
-                    // Days until it needs water, or null if not within the forecast.
-                    dryInDays = missing < figures.Trigger && dry == 0 ? (int?)null : dry,
-                    minutesToFill = (int)Math.Round(missing / figures.Efficiency / z.RateOrTypical * 60),
-                    figures.PartMinutes,
-                    checkedAtUtc = z.Ground.Reading?.AtUtc,
-                    history,
-                    ahead = ahead.Select(m => 1 - m / figures.Capacity),
-                };
-            });
-        });
+        api.MapGet("/soil", async (SoilService service, IZoneStore zones, CancellationToken ct) => 
+            (await ViewAsync(service, zones, ct)).Select(s => (object)s)).ForKeys(KeyPower.Read);
 
-        api.MapPut("/soil/{zone:int}/reading", async (int zone, ReadingEdit edit, IZoneStore store, TimeProvider time) =>
+        api.MapPut("/soil/{zone:int}/reading", async (int zone, ReadingEdit edit, GardenEditor garden) =>
         {
-            if (edit.Moisture is < 0 or > 1) throw new InvalidInputException("Moisture must be 0 to 1.");
-            var zones = await store.GetAllAsync();
-            if (zones.FirstOrDefault(z => z.Number == zone) is not { } found) return Results.NotFound();
-            found.Ground = found.Ground with { Reading = edit.Moisture is { } m ? new SoilReading(time.GetUtcNow().UtcDateTime, m) : null };
-            await store.ReplaceAllAsync(zones);
+            await garden.SaveReadingAsync(zone, edit.Moisture);
             return Results.NoContent();
         });
+    }
+
+    public static async Task<IReadOnlyList<SoilView>> ViewAsync(SoilService service, IZoneStore zones, CancellationToken ct)
+    {
+        var soil = await service.LoadAsync(ct);
+        return [.. (await zones.GetAllAsync(ct)).Where(z => z.InUse).Select(z =>
+        {
+            if (soil.Missing(z.Number) is not { } missing) return new SoilView(z.Number);
+            var figures = SoilFigures.For(z);
+            var ahead = Enumerable.Range(1, DaysAhead).Select(d => soil.Ahead(z.Number, missing, soil.NowUtc, soil.NowUtc.AddDays(d))).ToList();
+            var dry = missing >= figures.Trigger ? 0 : ahead.FindIndex(m => m >= figures.Trigger) + 1;
+            return new KnownSoil(
+                z.Number,
+                Moisture: 1 - missing / figures.Capacity,
+                DryAt: 1 - figures.Trigger / figures.Capacity,
+                DryInDays: missing < figures.Trigger && dry == 0 ? null : dry,
+                MinutesToFill: (int)Math.Round(missing / figures.Efficiency / z.RateOrTypical * 60),
+                figures.PartMinutes,
+                z.Ground.Reading?.AtUtc,
+                soil.History(z.Number)!,
+                [.. ahead.Select(m => 1 - m / figures.Capacity)]);
+        })];
     }
 }

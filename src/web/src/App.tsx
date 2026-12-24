@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router'
 import { api, type User } from './api'
 import { queryClient, useAction, useLiveFeed, useSession } from './data'
+import { Connect } from './pages/Connect'
 import { Dashboard } from './pages/Dashboard'
 import { History } from './pages/History'
 import { Programs } from './pages/Programs'
@@ -24,6 +25,7 @@ export function App() {
   if (!session.data) return session.error ? <div className="mx-auto max-w-md p-6"><ErrorNote>{session.error.message}</ErrorNote></div> : <Loading />
   if (needsSetup || (settingUp && session.data.user)) return <Setup needsUser={session.data.needsFirstUser} onDone={() => setSettingUp(false)} />
   if (!session.data.user) return <SignIn />
+  if (location.pathname === '/connect') return <Connect user={session.data.user} />
   return <Main user={session.data.user} />
 }
 

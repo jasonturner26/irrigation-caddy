@@ -14,7 +14,7 @@ public static class ReportEndpoints
         {
             Check(from, to);
             return reports.GetAsync(from, to, ct);
-        });
+        }).ForKeys(KeyPower.Read);
         api.MapGet("/reports/runs.csv", async (DateOnly from, DateOnly to, ReportService reports, CancellationToken ct) =>
         {
             Check(from, to);
@@ -36,7 +36,7 @@ public static class ReportEndpoints
         });
     }
 
-    private static void Check(DateOnly from, DateOnly to)
+    public static void Check(DateOnly from, DateOnly to)
     {
         if (from.Year < 2000 || to < from || to.DayNumber - from.DayNumber >= ReportService.MaxDays) throw new InvalidInputException($"Choose up to {ReportService.MaxDays} days.");
     }

@@ -6,6 +6,7 @@ import { refresh, useAction, useLive, useSession, useSettings, useZones } from '
 import { Button, Card, ErrorNote, Field, Fold, Loading, Saved, Switch } from '../ui'
 import { AccountFields, PasswordField } from './AccountFields'
 import { AlertsForm } from './AlertsForm'
+import { ConnectionsForm } from './ConnectionsForm'
 import { ControllerForm } from './ControllerForm'
 import { ControllerOptionsForm } from './ControllerOptionsForm'
 import { LocationForm } from './LocationForm'
@@ -35,6 +36,7 @@ export function SettingsPage() {
       </Fold>
       <Fold title="Wind, rain and watering rules" hint="When programs wait or skip"><RulesForm settings={s} /></Fold>
       <Fold title="Alerts" hint="On your phone, in a browser or by email"><AlertsForm email={user.email} /></Fold>
+      <Fold title="Assistants and shortcuts" hint="Set up by talking to an AI, or water with Siri"><ConnectionsForm settings={s} /></Fold>
       <Fold title="Place" hint={s.placeName ?? (s.latitude === null ? 'Not set, so there is no weather yet' : `${s.latitude}, ${s.longitude}`)}>
         <LocationForm key={`${s.latitude} ${s.longitude}`} settings={s} />
       </Fold>

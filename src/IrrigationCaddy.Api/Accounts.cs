@@ -26,6 +26,8 @@ public sealed class AccountService(AppDbContext db, TimeProvider time)
 
     public Task<bool> AnyUserAsync() => db.Users.AnyAsync();
 
+    public Task<bool> ExistsAsync(Guid id) => db.Users.AnyAsync(u => u.Id == id);
+
     /// <summary>Works once: as soon as a user exists, new ones can only be added by someone signed in.</summary>
     public async Task<User?> CreateFirstAsync(NewUser account)
     {
