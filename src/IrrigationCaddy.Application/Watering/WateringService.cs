@@ -37,7 +37,7 @@ public sealed class WateringService(
     public bool IsSimulator => factory.IsSimulator;
 
     /// <summary>Raised when a sequence ends, while the service is locked, so handlers must not call back into it.</summary>
-    public event Action<SequenceRequest, SequenceEnd>? Ended;
+    public event Action<SequenceResult>? Ended;
 
     private DateTime NowUtc => time.GetUtcNow().UtcDateTime;
 
@@ -96,7 +96,7 @@ public sealed class WateringService(
         if (settings.WinterMode) throw new WateringException("Winter mode is on. Turn it off before watering.");
         if (request.Steps.Count == 0) throw new WateringException("Choose at least one zone.");
         if (request.StartAt < 0 || request.StartAt >= request.Steps.Count) throw new WateringException("There is no such zone in this run.");
-        if (request.RestSeconds is < 0 or > MaxRestSeconds) throw new WateringException("A rest can be up to 60 minutes.");
+        if (request.Rests.Any(r => r is < 0 or > MaxRestSeconds)) throw new WateringException("A rest can be up to 60 minutes.");
         foreach (var run in request.Steps)
         {
             if (!known.TryGetValue(run.Zone, out var zone)) throw new WateringException($"There is no zone {run.Zone}.");
@@ -165,6 +165,12 @@ public sealed class WateringService(
         await WaterAsync(controller, sequence, wanted, ct);
     }, ct);
 
+    /// <summary>Stops the program for now, because its weather has turned. Does nothing if something else is watering.</summary>
+    public Task HoldAsync(Guid programRunId, CancellationToken ct) => Command(async controller =>
+    {
+        if (_sequence?.Request.Origin.ProgramRunId == programRunId) await StopAsync(controller, SequenceEnd.Held, ct);
+    }, ct);
+
     public Task StopAllAsync(CancellationToken ct) => Command(c => StopAsync(c, SequenceEnd.Stopped, ct), ct);
 
     public Task SetEnabledAsync(bool enabled, CancellationToken ct) => Command(async controller =>
@@ -208,6 +214,7 @@ public sealed class WateringService(
     {
         await controller.StartAsync([new ZoneRun(sequence.Step.Zone, minutes)], ct);
         sequence.State = SequenceState.Watering;
+        sequence.Minutes = minutes;
         sequence.DueUtc = NowUtc.AddMinutes(minutes);
     }
 
@@ -230,7 +237,12 @@ public sealed class WateringService(
         if (_sequence is not { } sequence) return;
         _sequence = null;
         log.LogInformation("Run ended: {Why}", why);
-        Ended?.Invoke(sequence.Request, why);
+        Ended?.Invoke(new SequenceResult(sequence.Request, why, sequence.Index, sequence.State switch
+        {
+            SequenceState.Resting => 0,
+            SequenceState.Paused => Math.Max(0, sequence.Step.Minutes * 60 - sequence.PausedSeconds),
+            _ => (int)Math.Clamp((NowUtc - (sequence.DueUtc - TimeSpan.FromMinutes(sequence.Minutes))).TotalSeconds, 0, sequence.Minutes * 60),
+        }));
     }
 
     /// <summary>Compares the sequence with what the controller is doing, and starts the next zone when it is time.</summary>
@@ -263,7 +275,7 @@ public sealed class WateringService(
                 if (sequence.IsLast) { EndSequence(SequenceEnd.Completed); return false; }
                 sequence.Index++;
                 sequence.State = SequenceState.Resting;
-                sequence.DueUtc = sequence.DueUtc.AddSeconds(sequence.Request.RestSeconds);
+                sequence.DueUtc = sequence.DueUtc.AddSeconds(sequence.Rest);
                 goto case SequenceState.Resting;
 
             case SequenceState.Resting:
@@ -288,7 +300,7 @@ public sealed class WateringService(
         return false;
     }
 
-    private SequenceView? View() => _sequence is not { } s ? null : new SequenceView(s.Request.Steps, s.Index, s.State, s.Request.RestSeconds,
+    private SequenceView? View() => _sequence is not { } s ? null : new SequenceView(s.Request.Steps, s.Index, s.State, s.Rest,
         s.State == SequenceState.Paused ? s.PausedSeconds : (int)Math.Max(0, Math.Ceiling((s.DueUtc - NowUtc).TotalSeconds)),
         s.Request.Origin.StartedBy, s.Request.Origin.ProgramName);
 
@@ -395,7 +407,7 @@ public sealed class WateringService(
 
     private async Task RecordAsync(IRunStore runs, ControllerStatus status, CancellationToken ct)
     {
-        var changes = _tracker.Observe(status, NowUtc, _sequence?.Request.Origin.StartedBy);
+        var changes = _tracker.Observe(status, NowUtc, _sequence?.Request.Origin);
         foreach (var run in changes.Started) await runs.AddAsync(run, ct);
         foreach (var run in changes.Ended) await runs.UpdateAsync(run, ct);
     }

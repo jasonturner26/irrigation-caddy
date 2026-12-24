@@ -1,4 +1,6 @@
 import { ChevronDown, Loader2, Minus, Plus } from 'lucide-react'
+import type { Day } from './api'
+import { allDays } from './format'
 import { useId, useState, type ComponentProps, type ReactNode } from 'react'
 
 const buttonStyles = {
@@ -84,19 +86,30 @@ export function Select({ label, options, onPick, value }: {
 }
 
 /** A number that may be left empty. */
-export function Amount({ label, unit, value, onChange }: { label: string; unit: string; value: number | null; onChange: (value: number | null) => void }) {
+export function Amount({ label, unit, hint, value, signed, required, onChange }: {
+  label: string
+  unit: string
+  hint?: string
+  value: number | null
+  /** Allows zero and less. */
+  signed?: boolean
+  required?: boolean
+  onChange: (value: number | null) => void
+}) {
   const [text, setText] = useState(value === null ? '' : String(value))
   return (
     <Field
       label={`${label} (${unit})`}
-      inputMode="decimal"
-      pattern="[0-9]*[.,]?[0-9]*"
-      title="A number, or nothing"
+      inputMode={signed ? 'text' : 'decimal'}
+      pattern={`${signed ? '-?' : ''}[0-9]*[.,]?[0-9]*`}
+      hint={hint}
+      required={required}
+      title="A number"
       value={text}
       onChange={(e) => {
         setText(e.target.value)
         const number = parseFloat(e.target.value.replace(',', '.'))
-        onChange(number > 0 ? number : null)
+        onChange(Number.isFinite(number) && (signed || number > 0) ? number : null)
       }}
     />
   )
@@ -188,6 +201,38 @@ export function Minutes({ label, value, min = 1, max, onChange }: {
         <Plus className="size-4" />
       </button>
     </div>
+  )
+}
+
+export function DayPicker({ legend, days, onChange }: { legend: string; days: Day[]; onChange: (days: Day[]) => void }) {
+  return (
+    <fieldset>
+      <legend className="mb-1 text-sm font-medium">{legend}</legend>
+      <div className="grid grid-cols-7 gap-1">
+        {allDays.map((day) => {
+          const on = days.includes(day)
+          return (
+            <button key={day} type="button" aria-pressed={on} aria-label={day} onClick={() => onChange(on ? days.filter((d) => d !== day) : [...days, day])}
+              className={`min-h-11 rounded-lg text-sm font-medium ${on ? 'bg-brand-600 text-white' : 'bg-page text-soft'}`}>
+              {day.slice(0, 2)}
+            </button>
+          )
+        })}
+      </div>
+    </fieldset>
+  )
+}
+
+/** Saves a form that has one button, and says how it went. */
+export function SaveBar({ busy, saved, error, label = 'Save' }: { busy: boolean; saved: boolean; error: ReactNode; label?: string }) {
+  return (
+    <>
+      <ErrorNote>{error}</ErrorNote>
+      <div className="flex items-center gap-3">
+        <Button type="submit" kind="main" busy={busy} className="flex-1 sm:flex-none">{label}</Button>
+        <Saved when={saved} />
+      </div>
+    </>
   )
 }
 

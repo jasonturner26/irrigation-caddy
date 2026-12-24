@@ -20,6 +20,7 @@ export interface Settings {
   longitude: number | null
   placeName: string | null
   hasOpenWeatherKey: boolean
+  programsPausedUntilUtc: string | null
 }
 
 export interface Zone {
@@ -30,6 +31,9 @@ export interface Zone {
   defaultMinutes: number
   litresPerMinute: number | null
   millimetresPerHour: number | null
+  windRule: 'Usual' | 'Own' | 'None'
+  ownWindLimit: number | null
+  covered: boolean
 }
 
 export type ZoneType = 'Spray' | 'Rotor' | 'Drip' | 'Other'
@@ -132,20 +136,103 @@ export interface DayWatering {
   zones: { zone: number; minutes: number }[]
 }
 
-export interface Program {
+/** One of the controller's own programs. */
+export interface ControllerProgram {
   number: number
   enabled: boolean
+}
+
+export interface ProgramZone {
+  zone: number
+  minutes: number
+  weeklyMillimetres: number
+}
+
+export interface Program {
+  id: string
+  name: string
+  enabled: boolean
+  kind: 'Minutes' | 'WeeklyTarget'
+  /** In watering order. */
+  zones: ProgramZone[]
   days: Day[]
-  parity: 'Any' | 'Odd' | 'Even'
+  parity: Parity
   everyNDays: number
+  countFrom: string
   startTimes: string[]
-  zoneMinutes: number[]
+  from: string | null
+  until: string | null
+  pausedUntil: string | null
+  keepTryingUntil: string
+  useWeather: boolean
+  restSeconds: number
+  splitMinutes: number
+  soakMinutes: number
+}
+
+export type Parity = 'Any' | 'Odd' | 'Even'
+
+export interface Upcoming {
+  programId: string
+  programName: string
+  plannedAtUtc: string
+  zones: ZoneRun[]
+  skipped: boolean
+  outlook: 'Runs' | 'Waits' | 'Skips' | 'TooFarAhead'
+  reason: string | null
+}
+
+export interface ProgramRun {
+  id: string
+  programId: string
+  programName: string
+  plannedAtUtc: string
+  startedAtUtc: string | null
+  byHand: boolean
+  state: 'Waiting' | 'Running' | 'Done' | 'Skipped' | 'Stopped' | 'Failed'
+  reason: string | null
+  zones: { zone: number; minutes: number; minutesLeft: number; note: string | null }[]
+}
+
+export interface Rules {
+  windLimit: number | null
+  gustLimit: number | null
+  whenWindy: 'Wait' | 'Skip'
+  recentRain: number | null
+  comingRain: number | null
+  freeze: number | null
+  allowedDays: Day[]
+  allowedParity: Parity
+  notFrom: string | null
+  notUntil: string | null
+}
+
+export type AlertKind = 'ProgramStarted' | 'ProgramFinished' | 'ProgramSkipped' | 'ProgramWaiting' | 'Problem'
+
+export interface Delivery {
+  ntfyServer: string
+  mailHost: string | null
+  mailPort: number
+  mailUser: string | null
+  hasMailPassword: boolean
+  mailFrom: string | null
+  checkInAddress: string | null
+  canMail: boolean
+}
+
+export interface Alerts {
+  kinds: AlertKind[]
+  ntfyTopic: string | null
+  byEmail: boolean
+  devices: { name: string; endpoint: string }[]
+  delivery: Delivery
 }
 
 export interface Run {
   id: string
   zoneNumber: number
-  source: 'App' | 'ControllerProgram' | 'Elsewhere'
+  source: 'App' | 'Program' | 'ControllerProgram' | 'Elsewhere'
+  programName: string | null
   programNumber: number | null
   startedBy: string | null
   startedAtUtc: string
@@ -202,5 +289,5 @@ export const api = {
   get: <T>(path: string) => request<T>('GET', path),
   post: <T = void>(path: string, body?: unknown) => request<T>('POST', path, body),
   put: <T = void>(path: string, body: unknown) => request<T>('PUT', path, body),
-  delete: (path: string) => request<void>('DELETE', path),
+  delete: (path: string, body?: unknown) => request<void>('DELETE', path, body),
 }

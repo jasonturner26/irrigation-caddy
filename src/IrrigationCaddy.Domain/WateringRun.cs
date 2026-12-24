@@ -4,6 +4,8 @@ public enum RunSource
 {
     /// <summary>Started by someone in this app.</summary>
     App,
+    /// <summary>Started by one of this app's own programs.</summary>
+    Program,
     /// <summary>Started by a program saved in the controller.</summary>
     ControllerProgram,
     /// <summary>Started by hand somewhere else, such as the controller's own page.</summary>
@@ -20,6 +22,8 @@ public sealed class WateringRun
     public required RunSource Source { get; init; }
     public int? ProgramNumber { get; init; }
     public string? StartedBy { get; init; }
+    /// <summary>For <see cref="RunSource.Program"/>.</summary>
+    public string? ProgramName { get; init; }
     public required DateTime StartedAtUtc { get; init; }
     public required int PlannedSeconds { get; init; }
     public DateTime? EndedAtUtc { get; set; }

@@ -32,6 +32,34 @@ public interface IQuickStartStore
     Task RemoveAsync(Guid id, CancellationToken ct = default);
 }
 
+public interface IProgramStore
+{
+    Task<IReadOnlyList<WateringProgram>> GetAllAsync(CancellationToken ct = default);
+    /// <summary>Adds the program, or replaces the one with its id.</summary>
+    Task SaveAsync(WateringProgram program, CancellationToken ct = default);
+    Task RemoveAsync(Guid id, CancellationToken ct = default);
+}
+
+public interface IProgramRunStore
+{
+    Task<ProgramRun?> GetAsync(Guid id, CancellationToken ct = default);
+    Task<ProgramRun?> FindAsync(Guid programId, DateTime plannedAtUtc, CancellationToken ct = default);
+    /// <summary>Waiting and running ones, in planned order.</summary>
+    Task<IReadOnlyList<ProgramRun>> GetOpenAsync(CancellationToken ct = default);
+    /// <summary>Newest first, leaving out starts still to come.</summary>
+    Task<IReadOnlyList<ProgramRun>> GetRecentAsync(DateTime beforeUtc, int take, CancellationToken ct = default);
+    Task<IReadOnlyList<ProgramRun>> GetPlannedAfterAsync(DateTime utc, CancellationToken ct = default);
+    Task AddAsync(ProgramRun run, CancellationToken ct = default);
+    Task UpdateAsync(ProgramRun run, CancellationToken ct = default);
+    Task RemoveAsync(Guid id, CancellationToken ct = default);
+}
+
+public interface IUserStore
+{
+    Task<IReadOnlyList<User>> GetAllAsync(CancellationToken ct = default);
+    Task SetAlertsAsync(Guid id, AlertChoices alerts, CancellationToken ct = default);
+}
+
 /// <summary>Pushes the latest state to open browsers.</summary>
 public interface ISnapshotPublisher
 {

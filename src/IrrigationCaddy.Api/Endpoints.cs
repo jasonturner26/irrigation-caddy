@@ -19,7 +19,8 @@ public sealed record DashboardEdit(List<string>? Widgets);
 public sealed record Switch(bool On);
 public sealed record Preferences(UnitSystem Units, ClockFormat ClockFormat, string TimeZone, int MaxRunMinutes, bool KeepControllerClockCorrect);
 public sealed record ZoneEdit(
-    int Number, string? Name, ZoneType Type, bool InUse, int DefaultMinutes, double? LitresPerMinute, double? MillimetresPerHour);
+    int Number, string? Name, ZoneType Type, bool InUse, int DefaultMinutes, double? LitresPerMinute, double? MillimetresPerHour,
+    WindRule WindRule = WindRule.Usual, double? OwnWindLimit = null, bool Covered = false);
 
 public static class Endpoints
 {
@@ -37,6 +38,8 @@ public static class Endpoints
         MapWatering(api);
         MapWeather(api);
         MapDashboard(api);
+        api.MapPrograms();
+        api.MapAlerts();
         api.MapFallback(() => Results.NotFound()).AllowAnonymous();
     }
 
@@ -112,7 +115,7 @@ public static class Endpoints
             return new
             {
                 s.Units, s.ClockFormat, s.TimeZone, s.MaxRunMinutes, s.WinterMode, s.KeepControllerClockCorrect, s.ControllerAddress,
-                s.Latitude, s.Longitude, s.PlaceName, hasOpenWeatherKey = !string.IsNullOrEmpty(s.OpenWeatherKey), // the key itself never leaves the server
+                s.Latitude, s.Longitude, s.PlaceName, s.ProgramsPausedUntilUtc, hasOpenWeatherKey = !string.IsNullOrEmpty(s.OpenWeatherKey), // the key itself never leaves the server
             };
         });
 
@@ -156,12 +159,14 @@ public static class Endpoints
                 var name = edit.Name?.Trim() ?? "";
                 if (name.Length is < 1 or > Zone.MaxNameLength) throw new InvalidInputException($"Zone {edit.Number} needs a name of up to {Zone.MaxNameLength} characters.");
                 if (edit.LitresPerMinute is <= 0 or > 1000 || edit.MillimetresPerHour is <= 0 or > 500) throw new InvalidInputException($"The water rates for {name} don't look right.");
+                if (edit.WindRule == WindRule.Own && edit.OwnWindLimit is null or < 1 or > 150) throw new InvalidInputException($"Give {name} a wind limit.");
                 if (edit.DefaultMinutes < 1 || edit.DefaultMinutes > max) throw new InvalidInputException($"{name} can run for 1 to {max} minutes.");
             }
             await zones.ReplaceAllAsync([.. edits.Select(e => new Zone
             {
                 Number = e.Number, Name = e.Name!.Trim(), Type = e.Type, InUse = e.InUse, DefaultMinutes = e.DefaultMinutes,
                 LitresPerMinute = e.LitresPerMinute, MillimetresPerHour = e.MillimetresPerHour,
+                WindRule = e.WindRule, OwnWindLimit = e.WindRule == WindRule.Own ? e.OwnWindLimit : null, Covered = e.Covered,
             })]);
             return Results.NoContent();
         });
@@ -215,14 +220,6 @@ public static class Endpoints
         api.MapPut("/winter-mode", async (Switch value, WateringService watering) =>
         {
             await watering.SetWinterModeAsync(value.On, CancellationToken.None);
-            return Results.NoContent();
-        });
-
-        api.MapGet("/programs", async (WateringService watering, CancellationToken ct) =>
-            new { programs = await watering.GetProgramsAsync(ct) });
-        api.MapPut("/programs/{number:int}", async (int number, ControllerProgram program, WateringService watering) =>
-        {
-            await watering.SaveProgramAsync(program with { Number = number }, CancellationToken.None);
             return Results.NoContent();
         });
 

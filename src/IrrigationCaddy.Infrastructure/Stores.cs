@@ -78,3 +78,65 @@ internal sealed class QuickStartStore(AppDbContext db) : IQuickStartStore
 
     public Task RemoveAsync(Guid id, CancellationToken ct = default) => db.QuickStarts.Where(q => q.Id == id).ExecuteDeleteAsync(ct);
 }
+
+internal sealed class ProgramStore(AppDbContext db) : IProgramStore
+{
+    public async Task<IReadOnlyList<WateringProgram>> GetAllAsync(CancellationToken ct = default) =>
+        await db.Programs.AsNoTracking().OrderBy(p => p.Name).ToListAsync(ct);
+
+    public async Task SaveAsync(WateringProgram program, CancellationToken ct = default)
+    {
+        if (await db.Programs.SingleOrDefaultAsync(p => p.Id == program.Id, ct) is { } old) db.Entry(old).CurrentValues.SetValues(program);
+        else db.Programs.Add(program);
+        await db.SaveChangesAsync(ct);
+    }
+
+    public Task RemoveAsync(Guid id, CancellationToken ct = default) => db.Programs.Where(p => p.Id == id).ExecuteDeleteAsync(ct);
+}
+
+internal sealed class ProgramRunStore(AppDbContext db) : IProgramRunStore
+{
+    private IQueryable<ProgramRun> Runs => db.ProgramRuns.AsNoTracking();
+
+    public Task<ProgramRun?> GetAsync(Guid id, CancellationToken ct = default) => Runs.SingleOrDefaultAsync(r => r.Id == id, ct);
+
+    public Task<ProgramRun?> FindAsync(Guid programId, DateTime plannedAtUtc, CancellationToken ct = default) =>
+        Runs.SingleOrDefaultAsync(r => r.ProgramId == programId && r.PlannedAtUtc == plannedAtUtc, ct);
+
+    public async Task<IReadOnlyList<ProgramRun>> GetOpenAsync(CancellationToken ct = default) =>
+        await Runs.Where(r => r.State == ProgramRunState.Waiting || r.State == ProgramRunState.Running).OrderBy(r => r.PlannedAtUtc).ToListAsync(ct);
+
+    public async Task<IReadOnlyList<ProgramRun>> GetRecentAsync(DateTime beforeUtc, int take, CancellationToken ct = default) =>
+        await Runs.Where(r => r.PlannedAtUtc < beforeUtc).OrderByDescending(r => r.PlannedAtUtc).Take(take).ToListAsync(ct);
+
+    public async Task<IReadOnlyList<ProgramRun>> GetPlannedAfterAsync(DateTime utc, CancellationToken ct = default) =>
+        await Runs.Where(r => r.PlannedAtUtc > utc).ToListAsync(ct);
+
+    public async Task AddAsync(ProgramRun run, CancellationToken ct = default)
+    {
+        db.ProgramRuns.Add(run);
+        await db.SaveChangesAsync(ct);
+        db.ChangeTracker.Clear();
+    }
+
+    public async Task UpdateAsync(ProgramRun run, CancellationToken ct = default)
+    {
+        db.ProgramRuns.Update(run);
+        await db.SaveChangesAsync(ct);
+        db.ChangeTracker.Clear();
+    }
+
+    public Task RemoveAsync(Guid id, CancellationToken ct = default) => db.ProgramRuns.Where(r => r.Id == id).ExecuteDeleteAsync(ct);
+}
+
+internal sealed class UserStore(AppDbContext db) : IUserStore
+{
+    public async Task<IReadOnlyList<User>> GetAllAsync(CancellationToken ct = default) => await db.Users.AsNoTracking().ToListAsync(ct);
+
+    public async Task SetAlertsAsync(Guid id, AlertChoices alerts, CancellationToken ct = default)
+    {
+        if (await db.Users.SingleOrDefaultAsync(u => u.Id == id, ct) is not { } user) return;
+        user.Alerts = alerts;
+        await db.SaveChangesAsync(ct);
+    }
+}

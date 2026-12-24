@@ -51,6 +51,7 @@ export function History() {
 
 function startedBy(run: Run) {
   if (run.source === 'App') return `Started by ${run.startedBy}`
+  if (run.source === 'Program') return run.programName ?? 'A program'
   if (run.source === 'ControllerProgram') return `Program ${run.programNumber} in the controller`
   return 'Started outside this app'
 }

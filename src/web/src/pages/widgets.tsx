@@ -5,13 +5,15 @@ import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { api, type Settings, type Weather } from '../api'
 import { Bar, Chart, Legend } from '../charts'
-import { refresh, useAction, useDays, useLive, useQuickStarts, useSettings, useWeather, useZones } from '../data'
+import { refresh, useAction, useDays, useLive, useProgramRuns, useQuickStarts, useRules, useSettings, useUpcoming, useWeather, useZones } from '../data'
 import { compass, dayAndMonth, duration, rain, sky, speed, temperature, time, weekday } from '../format'
 import { Button, Card, Choice, ErrorNote, Loading } from '../ui'
 import { LiveCard, isReady, nameOf } from './LiveCard'
+import { UpcomingList, Waiting } from './Programs'
 
 export const widgets: Record<string, { name: string; about: string; Show: () => ReactNode }> = {
   live: { name: 'Watering now', about: 'The running zone, its time left and what comes next', Show: LiveNow },
+  next: { name: 'Next runs', about: 'What your programs do next, and what the weather does to them', Show: NextRuns },
   quick: { name: 'Quick start', about: 'Your saved runs, and each zone with its usual time', Show: QuickStart },
   weather: { name: 'Weather', about: 'Now and the days ahead', Show: WeatherNow },
   wind: { name: 'Wind', about: 'Wind and gusts over the next day', Show: Wind },
@@ -20,7 +22,7 @@ export const widgets: Record<string, { name: string; about: string; Show: () => 
   health: { name: 'Controller health', about: 'Contact, clock, master valve and rain sensor', Show: Health },
 }
 
-export const usual = ['live', 'quick', 'weather', 'wind', 'warnings', 'graph', 'health']
+export const usual = ['live', 'next', 'quick', 'weather', 'wind', 'warnings', 'graph', 'health']
 
 const icons: Record<string, LucideIcon> = {
   Clear: Sun, 'Partly cloudy': CloudSun, Cloudy: Cloud, Fog: CloudFog, Drizzle: CloudDrizzle, Rain: CloudRain, 'Freezing rain': CloudRain,
@@ -41,6 +43,22 @@ function LiveNow() {
       <LiveCard live={live.data} zones={zones.data} action={action} />
       <ErrorNote>{action.error}</ErrorNote>
     </div>
+  )
+}
+
+function NextRuns() {
+  const upcoming = useUpcoming()
+  const runs = useProgramRuns()
+  const settings = useSettings().data
+  if (!upcoming.data || !settings) return <Card title="Next runs">{upcoming.error ? <ErrorNote>{upcoming.error.message}</ErrorNote> : <Loading />}</Card>
+  const waiting = (runs.data ?? []).filter((r) => r.state === 'Waiting')
+  return (
+    <Card title="Next runs" action={<Link to="/programs" className="text-sm font-medium text-accent">Programs</Link>}>
+      {waiting.map((r) => <Waiting key={r.id} run={r} settings={settings} />)}
+      {upcoming.data.length ? <UpcomingList upcoming={upcoming.data.slice(0, 3)} settings={settings} /> : (
+        <p className="text-soft">{settings.winterMode ? 'Winter mode is on.' : 'No program starts in the next seven days.'}</p>
+      )}
+    </Card>
   )
 }
 
@@ -146,6 +164,7 @@ function WeatherNow() {
 }
 
 function Wind() {
+  const limit = useRules().data?.windLimit ?? null
   return (
     <WithWeather title="Wind">
       {({ hours, current }, s) => {
@@ -158,19 +177,21 @@ function Wind() {
           <>
             {current && <p className="mb-2"><span className="text-2xl font-semibold">{speed.text(current.wind, s)}</span> <span className="text-soft">now{current.gust !== null && `, gusts of ${speed.text(current.gust, s)}`}</span></p>}
             <Legend items={[{ label: 'Wind', color: 'bg-series1' }, { label: 'Gusts', color: 'bg-series2' }]} />
-            <Chart label="Wind and gusts over the next day" slots={next.length} max={Math.max(...gusts, 10)}
+            <Chart label="Wind and gusts over the next day" slots={next.length} max={Math.max(...gusts, limit === null ? 10 : speed.number(limit, s))}
               ticks={next.map((h, i) => (i % every === 0 ? time(h.startUtc, s) : ''))}
               tip={(i) => <><p className="font-medium">{time(next[i]!.startUtc, s)}</p><p>Wind {wind[i]} {speed.unit(s)}</p><p>Gusts {gusts[i]} {speed.unit(s)}</p></>}
               table={{ head: ['Time', `Wind (${speed.unit(s)})`, 'Gusts'], rows: next.map((h, i) => [time(h.startUtc, s), wind[i]!, gusts[i]!]) }}>
               {({ x, y, hover }) => (
                 <g fill="none" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round">
                   {hover !== null && <line x1={x(hover)} x2={x(hover)} y1={y(0)} y2={8} className="stroke-soft" strokeWidth={1} />}
+                  {limit !== null && <line x1={x(0)} x2={x(next.length - 1)} y1={y(speed.number(limit, s))} y2={y(speed.number(limit, s))} className="stroke-ink" strokeWidth={1.5} strokeDasharray="5 4" />}
                   <path d={line(gusts, x, y)} className="stroke-series2" />
                   <path d={line(wind, x, y)} className="stroke-series1" />
                   {hover !== null && <><circle cx={x(hover)} cy={y(gusts[hover]!)} r={4} className="fill-series2 stroke-card" /><circle cx={x(hover)} cy={y(wind[hover]!)} r={4} className="fill-series1 stroke-card" /></>}
                 </g>
               )}
             </Chart>
+            {limit !== null && <p className="mt-1 text-sm text-soft">The dashed line is your wind limit, {speed.text(limit, s)}.</p>}
           </>
         )
       }}

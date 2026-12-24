@@ -28,9 +28,12 @@ public sealed class MigrationTests
         await db.Database.MigrateAsync(Ct);
 
         Assert.Equal(["Ann", "Bo"], (await db.Users.OrderBy(u => u.Name).ToListAsync(Ct)).Select(u => u.Email)); // they can still sign in
+        Assert.All(await db.Users.ToListAsync(Ct), u => Assert.Contains(AlertKind.Problem, u.Alerts.Kinds));
         var zone = await db.Zones.SingleAsync(Ct);
         Assert.Equal(("Lawn", 12, ZoneType.Spray), (zone.Name, zone.DefaultMinutes, zone.Type));
         var settings = await db.Settings.SingleAsync(Ct);
         Assert.Equal(("192.168.1.50", 45, null), (settings.ControllerAddress, settings.MaxRunMinutes, settings.PlaceName));
+        Assert.Equal((WindRule.Usual, 25), (zone.WindRule, settings.Rules.WindLimit));
+        Assert.Equal(DeliverySettings.PublicNtfy, settings.Delivery.NtfyServer);
     }
 }

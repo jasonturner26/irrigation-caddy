@@ -115,8 +115,9 @@ public abstract class ControllerContract
         if (Controller is not IStoresPrograms store) return;
         var zones = (await Controller.GetInfoAsync(Ct)).ZoneCount;
         var program = template with { ZoneMinutes = [.. template.ZoneMinutes, .. new int[zones - template.ZoneMinutes.Count]] };
+        var other = await store.GetProgramAsync(1, Ct);
         await store.SaveProgramAsync(program, Ct);
         Assert.True((await store.GetProgramAsync(2, Ct)).SameAs(program));
-        Assert.False((await store.GetProgramAsync(1, Ct)).Enabled);
+        Assert.True((await store.GetProgramAsync(1, Ct)).SameAs(other));
     }
 }

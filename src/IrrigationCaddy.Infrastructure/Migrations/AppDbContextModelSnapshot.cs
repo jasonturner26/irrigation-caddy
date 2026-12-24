@@ -29,6 +29,10 @@ namespace IrrigationCaddy.Infrastructure.Migrations
                     b.Property<string>("ControllerAddress")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Delivery")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.Property<bool>("KeepControllerClockCorrect")
                         .HasColumnType("INTEGER");
 
@@ -47,6 +51,16 @@ namespace IrrigationCaddy.Infrastructure.Migrations
                     b.Property<string>("PlaceName")
                         .HasColumnType("TEXT");
 
+                    b.Property<DateTime?>("ProgramsCheckedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("ProgramsPausedUntilUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Rules")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("TimeZone")
                         .IsRequired()
                         .HasColumnType("TEXT");
@@ -61,6 +75,60 @@ namespace IrrigationCaddy.Infrastructure.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("Settings");
+                });
+
+            modelBuilder.Entity("IrrigationCaddy.Domain.ProgramRun", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("ByHand")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("EndedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("GiveUpAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IgnoresWeather")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("PlannedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("ProgramId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ProgramName")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Reason")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("StartedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Zones")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PlannedAtUtc");
+
+                    b.HasIndex("State");
+
+                    b.HasIndex("ProgramId", "PlannedAtUtc")
+                        .IsUnique();
+
+                    b.ToTable("ProgramRuns");
                 });
 
             modelBuilder.Entity("IrrigationCaddy.Domain.QuickStart", b =>
@@ -86,6 +154,10 @@ namespace IrrigationCaddy.Infrastructure.Migrations
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Alerts")
+                        .IsRequired()
                         .HasColumnType("TEXT");
 
                     b.Property<DateTime>("CreatedAtUtc")
@@ -120,6 +192,73 @@ namespace IrrigationCaddy.Infrastructure.Migrations
                     b.ToTable("Users");
                 });
 
+            modelBuilder.Entity("IrrigationCaddy.Domain.WateringProgram", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly>("CountFrom")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Days")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("EveryNDays")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateOnly?>("From")
+                        .HasColumnType("TEXT");
+
+                    b.Property<TimeOnly>("KeepTryingUntil")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Parity")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly?>("PausedUntil")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("RestSeconds")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("SoakMinutes")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("SplitMinutes")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("StartTimes")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly?>("Until")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("UseWeather")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Zones")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Programs");
+                });
+
             modelBuilder.Entity("IrrigationCaddy.Domain.WateringRun", b =>
                 {
                     b.Property<Guid>("Id")
@@ -135,6 +274,9 @@ namespace IrrigationCaddy.Infrastructure.Migrations
 
                     b.Property<int>("PlannedSeconds")
                         .HasColumnType("INTEGER");
+
+                    b.Property<string>("ProgramName")
+                        .HasColumnType("TEXT");
 
                     b.Property<int?>("ProgramNumber")
                         .HasColumnType("INTEGER");
@@ -166,6 +308,9 @@ namespace IrrigationCaddy.Infrastructure.Migrations
                     b.Property<int>("Number")
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool>("Covered")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int>("DefaultMinutes")
                         .HasColumnType("INTEGER");
 
@@ -182,7 +327,14 @@ namespace IrrigationCaddy.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<double?>("OwnWindLimit")
+                        .HasColumnType("REAL");
+
                     b.Property<string>("Type")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("WindRule")
                         .IsRequired()
                         .HasColumnType("TEXT");
 
