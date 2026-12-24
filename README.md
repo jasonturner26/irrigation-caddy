@@ -230,6 +230,7 @@ docker volume rm irrigation-caddy_irrigation-data
 | It opens on the computer but not on the phone | Check that both are on the same network, not a guest Wi-Fi, and that the address starts with `http://`. On Windows, allow Docker Desktop through the firewall. |
 | The controller isn't found | Open its address in a browser on the computer that runs the app. If its own page doesn't appear there, the address is wrong or the controller is offline. |
 | The app asks you to set it up again after an update | See the next section. Your data is probably in an older volume. |
+| Way B stops with `MSB1009: Project file does not exist` | Your copy of the code is from before the app was rewritten. Clone it again into a new, empty folder. If its data matters, see the next section too. |
 | You forgot your password | Someone else with an account can remove yours and add it again, in Settings under People. |
 
 Still stuck? [Open an issue](https://github.com/jasonturner26/irrigation-caddy/issues) with what you did and what
