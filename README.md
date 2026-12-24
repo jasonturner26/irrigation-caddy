@@ -5,10 +5,13 @@ works on phones. Everything it uses is free.
 
 - **Dashboard** with widgets that each person arranges: watering now, quick starts, weather, wind, warnings and more
 - **Run now** and **Walk**, for watering any zones in any order, checking heads or blowing out pipes
-- The controller's own programs, master valve and rain sensor settings
-- History, and a winter mode that keeps everything off
+- **Programs that watch the weather.** They wait for a calm spell when it is windy, water drip zones meanwhile, and skip
+  for rain and frost. Each says why. Set the minutes yourself, or give the depth of water a zone needs per week.
+- **Alerts** on iPhone and Android with [ntfy](https://ntfy.sh), in browsers and by email
+- Limits for wind, gusts, rain and frost, and local rules such as odd dates or no watering at midday
+- Master valve and rain sensor settings, history, and a winter mode that keeps everything off
 
-> **Early version.** Programs that take wind, rain and soil moisture into account come next.
+> **Early version.** Reports and watering by soil moisture come next.
 
 ## Install
 
@@ -37,13 +40,17 @@ Never forward a port to it. To use the app away from home, choose one of these:
   controller's address, and put the app behind HTTPS. If that link drops, the app can't reach the controller. Each
   run still ends by itself, because the controller times it.
 
-A reverse proxy must pass WebSockets through for live updates.
+A reverse proxy must pass WebSockets through for live updates. Alerts in a browser need HTTPS. ntfy and email don't.
 
 ## Good to know
 
 - Every command is checked against the controller's own status. If it didn't obey, you are told.
 - The app starts each zone itself and the controller times it. If the app stops, the current zone ends on time and no other
-  starts. The controller's own programs run even when this app is off.
+  starts, and programs don't run until it is back. A free service such as [Healthchecks.io](https://healthchecks.io) can
+  tell you when that happens: enter its address under Settings, Alerts.
+- Programs stored in the controller know nothing about the weather and would water on top of the app's. The Programs page
+  offers to move them over and switches them off in the controller.
+- Without a recent weather report, programs run as usual and say so.
 - Weather comes from [Open-Meteo](https://open-meteo.com), which needs no key and is free for non-commercial use. An
   OpenWeather key is optional. Warnings come from Environment Canada and the US National Weather Service. The garden's
   coordinates, rounded to about 100 m, are all that these services are sent.
@@ -66,7 +73,7 @@ cd src/web && npm install && npm run dev        # the web app, with live reload
 | `Application` | The rules, and the interfaces that the outside fulfils | `Domain` |
 | `Controllers.IrrigationCaddy` | Everything that knows how the controller talks | `Application` |
 | `Controllers.Simulator` | The pretend controller | `Application` |
-| `Infrastructure` | The SQLite database and the weather services | `Application` |
+| `Infrastructure` | The SQLite database, the weather services and the ways to send alerts | `Application` |
 | `Api` | HTTP, sign-in and start-up | Everything |
 
 How the Irrigation Caddy behaves is described in

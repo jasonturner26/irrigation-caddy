@@ -17,7 +17,7 @@ public sealed class RunTrackerTests
 
     private void See(int second, ActiveZone? active, string? by = "Ann")
     {
-        var changes = _tracker.Observe(new ControllerStatus { Enabled = true, Active = active }, T0.AddSeconds(second), by);
+        var changes = _tracker.Observe(new ControllerStatus { Enabled = true, Active = active }, T0.AddSeconds(second), by is null ? null : new RunOrigin(by));
         _started.AddRange(changes.Started);
         _ended.AddRange(changes.Ended);
     }

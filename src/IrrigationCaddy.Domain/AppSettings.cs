@@ -20,4 +20,10 @@ public sealed class AppSettings
     public string? PlaceName { get; set; }
     /// <summary>Optional. Weather works without it.</summary>
     public string? OpenWeatherKey { get; set; }
+    public WateringRules Rules { get; set; } = new();
+    /// <summary>No program starts before this time.</summary>
+    public DateTime? ProgramsPausedUntilUtc { get; set; }
+    /// <summary>When programs were last checked, so that a start missed while the app was off can be told.</summary>
+    public DateTime? ProgramsCheckedAtUtc { get; set; }
+    public DeliverySettings Delivery { get; set; } = new();
 }

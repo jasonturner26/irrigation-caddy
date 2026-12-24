@@ -2,6 +2,7 @@ using System.Text.Json;
 using IrrigationCaddy.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace IrrigationCaddy.Infrastructure;
@@ -14,6 +15,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<Zone> Zones => Set<Zone>();
     public DbSet<WateringRun> Runs => Set<WateringRun>();
     public DbSet<QuickStart> QuickStarts => Set<QuickStart>();
+    public DbSet<WateringProgram> Programs => Set<WateringProgram>();
+    public DbSet<ProgramRun> ProgramRuns => Set<ProgramRun>();
     public DbSet<AppSettings> Settings => Set<AppSettings>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder builder)
@@ -28,6 +31,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         {
             e.Property(u => u.Email).UseCollation("NOCASE");
             e.Property(u => u.Name).UseCollation("NOCASE");
+            AsJson(e.Property(u => u.Alerts));
             e.HasIndex(u => u.Email).IsUnique();
         });
         model.Entity<Zone>(e =>
@@ -35,7 +39,22 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             e.HasKey(z => z.Number);
             e.Property(z => z.Number).ValueGeneratedNever();
         });
-        model.Entity<QuickStart>().Property(q => q.Zones).HasConversion(new JsonConverter<List<ZoneRun>>(), JsonComparer<List<ZoneRun>>());
+        AsJson(model.Entity<QuickStart>().Property(q => q.Zones));
+        model.Entity<WateringProgram>(e =>
+        {
+            e.Property(p => p.Id).ValueGeneratedNever();
+            AsJson(e.Property(p => p.Zones));
+            AsJson(e.Property(p => p.Days));
+            AsJson(e.Property(p => p.StartTimes));
+        });
+        model.Entity<ProgramRun>(e =>
+        {
+            AsJson(e.Property(r => r.Zones));
+            e.HasIndex(r => r.PlannedAtUtc);
+            e.HasIndex(r => r.State);
+            // Only one run per start, whatever goes wrong.
+            e.HasIndex(r => new { r.ProgramId, r.PlannedAtUtc }).IsUnique();
+        });
         model.Entity<WateringRun>(e =>
         {
             e.HasIndex(r => r.StartedAtUtc);
@@ -46,10 +65,14 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         {
             e.Property<int>(SettingsKey).ValueGeneratedNever();
             e.HasKey(SettingsKey);
+            AsJson(e.Property(s => s.Rules));
+            AsJson(e.Property(s => s.Delivery));
         });
     }
 
-    /// <summary>For small lists that are only ever read and written whole.</summary>
+    /// <summary>For small values that are only ever read and written whole. New properties need no migration.</summary>
+    private static void AsJson<T>(PropertyBuilder<T> property) => property.HasConversion(new JsonConverter<T>(), JsonComparer<T>());
+
     private sealed class JsonConverter<T>() : ValueConverter<T, string>(v => JsonSerializer.Serialize(v, JsonSerializerOptions.Web), v => JsonSerializer.Deserialize<T>(v, JsonSerializerOptions.Web)!);
 
     private static ValueComparer<T> JsonComparer<T>() => new(

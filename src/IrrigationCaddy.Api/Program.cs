@@ -2,7 +2,9 @@ using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using IrrigationCaddy.Api;
 using IrrigationCaddy.Application;
+using IrrigationCaddy.Application.Alerts;
 using IrrigationCaddy.Application.Controllers;
+using IrrigationCaddy.Application.Programs;
 using IrrigationCaddy.Application.Watering;
 using IrrigationCaddy.Application.Weather;
 using IrrigationCaddy.Controllers.IrrigationCaddy;
@@ -41,6 +43,11 @@ services.AddSingleton<WateringService>();
 services.AddHostedService<ControllerMonitor>();
 services.AddSingleton<WeatherService>();
 services.AddHostedService<WeatherMonitor>();
+services.AddSingleton<AlertService>().AddSingleton<IAlertQueue>(s => s.GetRequiredService<AlertService>());
+services.AddHostedService(s => s.GetRequiredService<AlertService>());
+services.AddSingleton<ProgramService>();
+services.AddHostedService<ProgramMonitor>();
+services.AddHostedService<CheckInMonitor>();
 services.AddScoped<AccountService>();
 
 services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(o =>

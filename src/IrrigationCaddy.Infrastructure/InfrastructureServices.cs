@@ -1,6 +1,8 @@
 using System.Net;
 using IrrigationCaddy.Application;
+using IrrigationCaddy.Application.Alerts;
 using IrrigationCaddy.Application.Weather;
+using IrrigationCaddy.Infrastructure.Alerts;
 using IrrigationCaddy.Infrastructure.Weather;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -16,7 +18,10 @@ public static class InfrastructureServices
             .AddScoped<ISettingsStore, SettingsStore>()
             .AddScoped<IZoneStore, ZoneStore>()
             .AddScoped<IRunStore, RunStore>()
-            .AddScoped<IQuickStartStore, QuickStartStore>();
+            .AddScoped<IQuickStartStore, QuickStartStore>()
+            .AddScoped<IProgramStore, ProgramStore>()
+            .AddScoped<IProgramRunStore, ProgramRunStore>()
+            .AddScoped<IUserStore, UserStore>();
 
         // One client for the life of the app; its connections are renewed so that address changes are noticed.
         services.AddSingleton(_ =>
@@ -35,6 +40,9 @@ public static class InfrastructureServices
             .AddSingleton<IWeatherKeyChecker>(p => p.GetRequiredService<OpenWeather>())
             .AddSingleton<IWarningSource, CanadianWarnings>()
             .AddSingleton<IWarningSource, AmericanWarnings>();
+
+        services.AddSingleton<IAlertRoute, NtfyRoute>().AddSingleton<IAlertRoute, PushRoute>().AddSingleton<IAlertRoute, MailRoute>()
+            .AddSingleton<ICheckIn, CheckIn>();
         return services;
     }
 }

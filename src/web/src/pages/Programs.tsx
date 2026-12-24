@@ -1,142 +1,192 @@
-import { Plus, X } from 'lucide-react'
+import { useQuery } from '@tanstack/react-query'
+import { CalendarPlus, Pencil, Play } from 'lucide-react'
 import { useState } from 'react'
-import { api, type Program, type Settings, type Zone } from '../api'
-import { refresh, useAction, usePrograms, useSettings, useZones } from '../data'
-import { allDays, duration, programDays, timeOfDay } from '../format'
-import { Button, Card, Choice, ErrorNote, Field, Loading, Minutes, Switch, ZoneBadge } from '../ui'
+import { Link } from 'react-router'
+import { api, type ControllerProgram, type Program, type ProgramRun, type Settings, type Upcoming, type Zone } from '../api'
+import { refresh, useAction, useLive, useProgramRuns, usePrograms, useSettings, useUpcoming, useZones } from '../data'
+import { duration, programDays, rain, timeOfDay, when } from '../format'
+import { Button, Card, ErrorNote, Fold, Loading, Switch } from '../ui'
+import { isReady, nameOf } from './LiveCard'
+import { ProgramEditor, newProgram } from './ProgramEditor'
+
+const changed = () => refresh('programs', 'upcoming', 'program-runs', 'settings')
 
 export function Programs() {
   const programs = usePrograms()
+  const upcoming = useUpcoming()
+  const runs = useProgramRuns()
   const zones = useZones()
   const settings = useSettings()
-  const [editing, setEditing] = useState<number | null>(null)
+  const [editing, setEditing] = useState<string | null>(null)
   const problem = programs.error ?? zones.error ?? settings.error
   if (problem) return <ErrorNote>{problem.message}</ErrorNote>
   if (!programs.data || !zones.data || !settings.data) return <Loading />
-  if (!programs.data.programs) return <p className="py-10 text-center text-soft">This controller doesn't store programs.</p>
+  const s = settings.data
+  const close = () => setEditing(null)
+  const editor = (program: Program) => <ProgramEditor key={program.id} program={program} zones={zones.data} settings={s} onClose={close} onSaved={changed} />
 
+  if (editing === 'new') return editor(newProgram(s))
+  const waiting = (runs.data ?? []).filter((r) => r.state === 'Waiting')
+  const past = (runs.data ?? []).filter((r) => r.state !== 'Waiting')
   return (
     <>
-      <h1 className="text-2xl font-semibold">Programs</h1>
-      <p className="text-soft">These are stored in the controller, so they run even when this app is off.</p>
-      {programs.data.programs.map((program) =>
-        editing === program.number ? (
-          <Editor key={program.number} program={program} zones={zones.data} settings={settings.data} onClose={() => setEditing(null)} />
-        ) : (
-          <Summary key={program.number} program={program} zones={zones.data} settings={settings.data} onEdit={() => setEditing(program.number)} />
-        ),
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="text-2xl font-semibold">Programs</h1>
+        <Button kind="main" icon={<CalendarPlus className="size-5" />} onClick={() => setEditing('new')}>New program</Button>
+      </div>
+      <ControllersOwn />
+      {s.latitude === null && programs.data.length > 0 && (
+        <p className="rounded-xl bg-tint px-4 py-3">Programs can't see the weather yet. Set the garden's place in <Link to="/settings" className="font-medium text-accent underline">Settings</Link>.</p>
       )}
+      {programs.data.length === 0 && (
+        <p className="py-6 text-center text-soft">No programs yet. A program waters by itself on the days you choose, and waits or skips when it is windy or wet.</p>
+      )}
+      {(waiting.length > 0 || !!upcoming.data?.length) && (
+        <Card title="Coming up">
+          {waiting.map((r) => <Waiting key={r.id} run={r} settings={s} />)}
+          <UpcomingList upcoming={(upcoming.data ?? []).slice(0, 6)} settings={s} />
+        </Card>
+      )}
+      {programs.data.map((program) => editing === program.id ? editor(program) : (
+        <Summary key={program.id} program={program} zones={zones.data} settings={s} onEdit={() => setEditing(program.id)} />
+      ))}
+      {programs.data.length > 0 && <PauseAll settings={s} />}
+      {past.length > 0 && <Fold title="What programs did" hint="And why they skipped or stopped"><Log runs={past} zones={zones.data} settings={s} /></Fold>}
     </>
   )
 }
 
-const save = async (program: Program) => {
-  await api.put(`/programs/${program.number}`, program)
-  await refresh('programs')
+/** Offers to take over from the programs in the controller, which would water on top of these. */
+function ControllersOwn() {
+  const own = useQuery({ queryKey: ['controller-programs'], queryFn: () => api.get<ControllerProgram[]>('/controller/programs'), staleTime: 5 * 60_000 })
+  const { busy, error, run } = useAction()
+  const on = own.data?.filter((p) => p.enabled) ?? []
+  if (!on.length) return null
+  return (
+    <Card title={on.length === 1 ? 'The controller still runs a program itself' : `The controller still runs ${on.length} programs itself`}>
+      <p className="text-soft">Those know nothing about wind or rain, and they would water as well as the programs here. Moving them copies them to this page and switches them off in the controller.</p>
+      <div className="mt-3 space-y-3">
+        <ErrorNote>{error}</ErrorNote>
+        <Button kind="main" busy={busy !== null} onClick={() => run('import', async () => {
+          try { await api.post('/programs/import') } finally { await Promise.all([changed(), refresh('controller-programs')]) }
+        })}>Move them here</Button>
+      </div>
+    </Card>
+  )
+}
+
+const outlooks = { Runs: 'Will run', Waits: 'Will probably wait', Skips: 'Will probably skip', TooFarAhead: 'No forecast that far yet' }
+
+export function UpcomingList({ upcoming, settings }: { upcoming: Upcoming[]; settings: Settings }) {
+  const { busy, error, run } = useAction()
+  const zones = useZones().data ?? []
+  const change = (u: Upcoming) => run(u.programId + u.plannedAtUtc, async () => {
+    await api.post(u.skipped ? '/upcoming/unskip' : '/upcoming/skip', { programId: u.programId, plannedAtUtc: u.plannedAtUtc })
+    await changed()
+  })
+  return (
+    <>
+      <ul className="divide-y divide-line">
+        {upcoming.map((u) => {
+          const key = u.programId + u.plannedAtUtc
+          return (
+            <li key={key} className="flex items-center gap-3 py-2">
+              <div className="min-w-0 flex-1">
+                <p className={u.skipped ? 'text-soft line-through' : 'font-medium'}>{when(u.plannedAtUtc, settings)}</p>
+                <p className="text-sm break-words text-soft">
+                  {u.programName}, {u.zones.length === 1 ? nameOf(zones, u.zones[0]!.zone) : `${u.zones.length} zones`}, {duration(u.zones.reduce((sum, z) => sum + z.minutes, 0))}
+                </p>
+                {!u.skipped && u.outlook !== 'Runs' && settings.latitude !== null && (
+                  <p className="text-sm">{outlooks[u.outlook]}{u.reason && `: ${u.reason[0]!.toLowerCase()}${u.reason.slice(1)}`}</p>
+                )}
+                {u.skipped && <p className="text-sm">Skipped</p>}
+              </div>
+              <Button className="shrink-0 !px-3 text-sm" busy={busy === key} aria-label={`${u.skipped ? 'Bring back' : 'Skip'} ${u.programName}, ${when(u.plannedAtUtc, settings)}`} onClick={() => change(u)}>{u.skipped ? 'Bring back' : 'Skip'}</Button>
+            </li>
+          )
+        })}
+      </ul>
+      <ErrorNote>{error}</ErrorNote>
+    </>
+  )
+}
+
+export function Waiting({ run: r, settings }: { run: ProgramRun; settings: Settings }) {
+  const { busy, error, run } = useAction()
+  return (
+    <div className="mb-3 rounded-xl bg-tint p-3">
+      <div className="flex items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <p className="font-medium">{r.programName} is waiting</p>
+          <p className="text-sm">{r.reason ? `${r.reason}.` : `Due ${when(r.plannedAtUtc, settings)}.`}</p>
+        </div>
+        <Button className="shrink-0 !px-3 text-sm" busy={busy !== null} onClick={() => run('skip', async () => { await api.post('/upcoming/skip', { programId: r.programId, plannedAtUtc: r.plannedAtUtc }); await changed() })}>Skip</Button>
+      </div>
+      <ErrorNote>{error}</ErrorNote>
+    </div>
+  )
 }
 
 function Summary({ program, zones, settings, onEdit }: { program: Program; zones: Zone[]; settings: Settings; onEdit: () => void }) {
+  const live = useLive().data
   const { busy, error, run } = useAction()
-  const watered = zones.filter((z) => (program.zoneMinutes[z.number - 1] ?? 0) > 0)
-  const total = program.zoneMinutes.reduce((a, b) => a + b, 0)
+  const weekly = program.kind === 'WeeklyTarget'
+  const total = program.zones.reduce((sum, z) => sum + z.minutes, 0)
   return (
     <Card>
-      <Switch label={`Program ${program.number}`} on={program.enabled} busy={busy !== null} onChange={(enabled) => run('switch', () => save({ ...program, enabled }))} />
+      <Switch label={program.name} on={program.enabled} busy={busy === 'switch'} onChange={(enabled) => run('switch', async () => { await api.put(`/programs/${program.id}`, { ...program, enabled }); await changed() })} />
       <div className={`mt-2 space-y-1 ${program.enabled ? '' : 'text-soft'}`}>
         <p>{programDays(program)}, {program.startTimes.map((t) => timeOfDay(t, settings)).join(' and ')}</p>
         <p className="text-soft">
-          {total ? `${watered.map((z) => `${z.name} ${duration(program.zoneMinutes[z.number - 1]!)}`).join(', ')}. ${duration(total)} in all.` : 'No zones chosen.'}
+          {program.zones.map((z) => `${nameOf(zones, z.zone)} ${weekly ? rain.text(z.weeklyMillimetres, settings) : duration(z.minutes)}`).join(', ')}
+          {weekly ? ' a week.' : `. ${duration(total)} in all.`}
+          {!program.useWeather && ' Waters in any weather.'}
         </p>
       </div>
       <div className="mt-3 space-y-3">
         <ErrorNote>{error}</ErrorNote>
-        <Button onClick={onEdit}>Edit</Button>
+        <div className="flex gap-2">
+          <Button icon={<Play className="size-4" />} busy={busy === 'run'} disabled={!live || !isReady(live)} onClick={() => run('run', async () => { await api.post(`/programs/${program.id}/run`); await refresh('live', 'program-runs') })}>Run now</Button>
+          <Button icon={<Pencil className="size-4" />} onClick={onEdit}>Edit</Button>
+        </div>
       </div>
     </Card>
   )
 }
 
-type Rule = 'any' | 'odd' | 'even' | 'interval'
-const ruleOf = (p: Program): Rule => (p.everyNDays > 0 ? 'interval' : p.parity === 'Odd' ? 'odd' : p.parity === 'Even' ? 'even' : 'any')
-
-function Editor({ program, zones, settings, onClose }: { program: Program; zones: Zone[]; settings: Settings; onClose: () => void }) {
-  const [draft, setDraft] = useState(program)
+function PauseAll({ settings }: { settings: Settings }) {
   const { busy, error, run } = useAction()
-  const change = (edit: Partial<Program>) => setDraft((d) => ({ ...d, ...edit }))
-  const rule = ruleOf(draft)
-  const setRule = (next: Rule) =>
-    change({
-      parity: next === 'odd' ? 'Odd' : next === 'even' ? 'Even' : 'Any',
-      everyNDays: next === 'interval' ? Math.max(2, draft.everyNDays) : 0,
-    })
-  const setTime = (index: number, value: string) => change({ startTimes: draft.startTimes.map((t, i) => (i === index ? value : t)) })
-
+  const until = settings.programsPausedUntilUtc
+  const paused = until !== null && Date.parse(until) > Date.now()
+  const pause = (days: number | null) => run(String(days), async () => {
+    await api.put('/programs-pause', { untilUtc: days === null ? null : new Date(Date.now() + days * 86_400_000).toISOString() })
+    await changed()
+  })
   return (
-    <Card title={`Program ${program.number}`}>
-      <form className="space-y-5" onSubmit={async (e) => { e.preventDefault(); if (await run('save', () => save(draft))) onClose() }}>
-        <Choice label="Repeat" value={rule} onPick={setRule} options={[
-          { value: 'any', label: 'Every week' }, { value: 'odd', label: 'Odd dates' }, { value: 'even', label: 'Even dates' }, { value: 'interval', label: 'Every few days' },
-        ]} />
-        {rule === 'interval' && (
-          <Field label="Days between runs" type="number" min={2} max={30} value={draft.everyNDays} onChange={(e) => change({ everyNDays: Math.max(1, Number(e.target.value)) })} />
-        )}
-        <fieldset>
-          <legend className="mb-1 text-sm font-medium">{rule === 'any' ? 'Days' : 'Only when that falls on'}</legend>
-          <div className="grid grid-cols-7 gap-1">
-            {allDays.map((day) => {
-              const on = draft.days.includes(day)
-              return (
-                <button key={day} type="button" aria-pressed={on} aria-label={day}
-                  onClick={() => change({ days: on ? draft.days.filter((d) => d !== day) : [...draft.days, day] })}
-                  className={`min-h-11 rounded-lg text-sm font-medium ${on ? 'bg-brand-600 text-white' : 'bg-page text-soft'}`}>
-                  {day.slice(0, 2)}
-                </button>
-              )
-            })}
-          </div>
-        </fieldset>
-        <fieldset className="space-y-2">
-          <legend className="mb-1 text-sm font-medium">Start times</legend>
-          <div className="flex flex-wrap gap-2">
-            {draft.startTimes.map((t, i) => (
-              <div key={i} className="flex items-center rounded-xl border border-line bg-page pl-3">
-                <input type="time" required aria-label={`Start time ${i + 1}`} value={t.slice(0, 5)} onChange={(e) => e.target.value && setTime(i, e.target.value + ':00')} className="min-h-11 bg-transparent text-base" />
-                <button type="button" aria-label={`Remove start time ${i + 1}`} disabled={draft.startTimes.length === 1} className="grid size-11 place-items-center text-soft disabled:opacity-30"
-                  onClick={() => change({ startTimes: draft.startTimes.filter((_, other) => other !== i) })}><X className="size-4" /></button>
-              </div>
-            ))}
-            {draft.startTimes.length < 5 && (
-              <Button icon={<Plus className="size-4" />} onClick={() => change({ startTimes: [...draft.startTimes, unusedTime(draft.startTimes)] })}>Add</Button>
-            )}
-          </div>
-        </fieldset>
-        <fieldset>
-          <legend className="mb-1 text-sm font-medium">Zones</legend>
-          <ul className="divide-y divide-line">
-            {zones.filter((z) => z.inUse || draft.zoneMinutes[z.number - 1]).map((z) => (
-              <li key={z.number} className="flex items-center gap-3 py-2">
-                <ZoneBadge number={z.number} active={!!draft.zoneMinutes[z.number - 1]} />
-                <span className="min-w-0 flex-1 break-words">{z.name}</span>
-                <Minutes label={z.name} min={0} max={settings.maxRunMinutes} value={draft.zoneMinutes[z.number - 1] ?? 0}
-                  onChange={(m) => change({ zoneMinutes: draft.zoneMinutes.map((old, i) => (i === z.number - 1 ? m : old)) })} />
-              </li>
-            ))}
-          </ul>
-        </fieldset>
-        <Switch label="Program on" on={draft.enabled} onChange={(enabled) => change({ enabled })} />
-        <ErrorNote>{error}</ErrorNote>
-        <div className="flex gap-2">
-          <Button type="submit" kind="main" className="flex-1" busy={busy !== null}>Save to controller</Button>
-          <Button onClick={onClose} disabled={busy !== null}>Cancel</Button>
-        </div>
-      </form>
+    <Card title={paused ? `All programs are paused until ${when(until, settings)}` : 'Pause all programs'}>
+      <div className="flex flex-wrap gap-2">
+        {paused ? <Button kind="main" busy={busy !== null} onClick={() => pause(null)}>End the pause</Button>
+          : [1, 3, 7, 14].map((d) => <Button key={d} busy={busy === String(d)} onClick={() => pause(d)}>{d === 1 ? '1 day' : `${d} days`}</Button>)}
+      </div>
+      <ErrorNote>{error}</ErrorNote>
     </Card>
   )
 }
 
-function unusedTime(taken: string[]) {
-  for (let hour = 6; ; hour++) {
-    const value = `${String(hour % 24).padStart(2, '0')}:00:00`
-    if (!taken.includes(value)) return value
-  }
-}
+const states = { Waiting: 'Waiting', Running: 'Watering now', Done: 'Done', Skipped: 'Skipped', Stopped: 'Ended early', Failed: 'Failed' }
+
+const Log = ({ runs, zones, settings }: { runs: ProgramRun[]; zones: Zone[]; settings: Settings }) => (
+  <ul className="divide-y divide-line">
+    {runs.map((r) => (
+      <li key={r.id} className="py-2.5">
+        <div className="flex justify-between gap-3">
+          <p className="min-w-0 font-medium break-words">{r.programName}</p>
+          <p className={`shrink-0 ${r.state === 'Failed' ? 'text-bad' : ''}`}>{states[r.state]}</p>
+        </div>
+        <p className="text-sm text-soft">{when(r.plannedAtUtc, settings)}{r.byHand && ', started by hand'}</p>
+        {r.reason && <p className="text-sm">{r.reason}</p>}
+        {r.zones.filter((z) => z.note && z.note !== r.reason).map((z) => <p key={z.zone} className="text-sm">{nameOf(zones, z.zone)}: {z.note}</p>)}
+      </li>
+    ))}
+  </ul>
+)

@@ -1,87 +1,15 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
-using IrrigationCaddy.Application.Controllers;
-using IrrigationCaddy.Application.Weather;
-using IrrigationCaddy.Controllers.IrrigationCaddy;
 using IrrigationCaddy.Application.Watering;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.AspNetCore.TestHost;
+using IrrigationCaddy.Application.Weather;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 using Xunit;
 
 namespace IrrigationCaddy.Tests;
 
-public sealed class ApiTests : IDisposable
+public sealed class ApiTests : AppTests
 {
-    private sealed class FakeFactory(FakeCaddy device, TimeProvider time) : IControllerFactory
-    {
-        public bool IsSimulator => false;
-        public IIrrigationController Connect(string address) =>
-            new IrrigationCaddyController(new HttpClient(device, disposeHandler: false) { BaseAddress = new Uri("http://caddy/") }, time);
-    }
-
-    private const string Password = "correct horse";
-    private readonly string _folder = Directory.CreateTempSubdirectory("irrigation-tests").FullName;
-    private readonly SkippingTime _time = new();
-    private readonly FakeWeather _weather;
-    private readonly FakeCaddy _device;
-    private readonly WebApplicationFactory<Program> _app;
-    private readonly HttpClient _client;
-    private static CancellationToken Ct => TestContext.Current.CancellationToken;
-
-    public ApiTests()
-    {
-        _device = new FakeCaddy(_time);
-        _weather = new FakeWeather(_time);
-        _app = new WebApplicationFactory<Program>().WithWebHostBuilder(b => b
-            .UseSetting("DataFolder", _folder)
-            .UseSetting("Logging:LogLevel:Default", "None")
-            .UseSetting("Logging:LogLevel:Microsoft.AspNetCore", "None")
-            .UseSetting("Logging:LogLevel:Microsoft.Hosting.Lifetime", "None")
-            .ConfigureTestServices(s =>
-            {
-                foreach (var monitor in s.Where(d => d.ImplementationType?.Name.EndsWith("Monitor") == true).ToList()) s.Remove(monitor); // tests poll by hand
-                s.AddSingleton<TimeProvider>(_time);
-                // The test client judges cookies by the real clock.
-                s.ConfigureAll<Microsoft.AspNetCore.Authentication.Cookies.CookieAuthenticationOptions>(o => o.TimeProvider = TimeProvider.System);
-                s.AddSingleton<IControllerFactory>(new FakeFactory(_device, _time));
-                foreach (var source in s.Where(d => d.ServiceType.Namespace == typeof(IWeatherSource).Namespace && d.ServiceType.IsInterface).ToList()) s.Remove(source);
-                s.AddSingleton<IWeatherSource>(_weather);
-                s.AddSingleton<IPlaceFinder>(_weather);
-                s.AddSingleton<IWeatherKeyChecker>(_weather);
-            }));
-        _client = Client();
-    }
-
-    private HttpClient Client()
-    {
-        var client = _app.CreateClient();
-        client.DefaultRequestHeaders.Add("X-Requested-With", "test");
-        return client;
-    }
-
-    private async Task<HttpResponseMessage> Send(HttpMethod method, string path, object? body = null, HttpClient? client = null) =>
-        await (client ?? _client).SendAsync(new HttpRequestMessage(method, "/api" + path) { Content = JsonContent.Create(body ?? new { }) }, Ct);
-
-    private async Task Ok(HttpMethod method, string path, object? body = null)
-    {
-        var response = await Send(method, path, body);
-        Assert.True(response.IsSuccessStatusCode, $"{method} {path}: {(int)response.StatusCode} {await response.Content.ReadAsStringAsync(Ct)}");
-    }
-
-    private async Task<JsonElement> Get(string path) => await _client.GetFromJsonAsync<JsonElement>("/api" + path, Ct);
-
-    private async Task SetUp()
-    {
-        await Ok(HttpMethod.Post, "/setup/user", new { email = "ann@example.com", name = "Ann", password = Password });
-        await Ok(HttpMethod.Put, "/controller", new { address = "caddy" });
-    }
-
-    private static object Run(int zone, int minutes) => new { zones = new[] { new { zone, minutes } } };
-
     private static readonly string[] Private =
     [
         "GET /status",
@@ -112,7 +40,26 @@ public sealed class ApiTests : IDisposable
         "POST /controller/test",
         "PUT /controller/power",
         "PUT /winter-mode",
-        "PUT /programs/1",
+        "GET /program-runs",
+        "GET /upcoming",
+        "GET /rules",
+        "GET /alerts",
+        "GET /controller/programs",
+        "POST /programs",
+        "PUT /programs/a0000000-0000-0000-0000-000000000001",
+        "DELETE /programs/a0000000-0000-0000-0000-000000000001",
+        "POST /programs/a0000000-0000-0000-0000-000000000001/run",
+        "POST /programs/import",
+        "PUT /programs-pause",
+        "POST /upcoming/skip",
+        "POST /upcoming/unskip",
+        "PUT /rules",
+        "PUT /alerts",
+        "PUT /alerts/delivery",
+        "POST /alerts/test",
+        "POST /alerts/push-key",
+        "POST /alerts/devices",
+        "DELETE /alerts/devices",
         "PUT /settings",
         "PUT /zones",
         "POST /users",
@@ -269,18 +216,6 @@ public sealed class ApiTests : IDisposable
     }
 
     [Fact]
-    public async Task Edits_the_controllers_programs()
-    {
-        await SetUp();
-        var program = new { number = 1, enabled = true, days = new[] { "Monday" }, parity = "Any", everyNDays = 0, startTimes = new[] { "05:30:00" }, zoneMinutes = new[] { 10, 0, 0, 0, 0, 0, 0, 0, 0 } };
-        await Ok(HttpMethod.Put, "/programs/1", program);
-        var saved = (await Get("/programs")).GetProperty("programs")[0];
-        Assert.Equal("Monday", saved.GetProperty("days")[0].GetString());
-        Assert.Equal("05:30:00", saved.GetProperty("startTimes")[0].GetString());
-        Assert.Equal(HttpStatusCode.Conflict, (await Send(HttpMethod.Put, "/programs/1", program with { days = [], parity = "Odd" })).StatusCode);
-    }
-
-    [Fact]
     public async Task Says_when_contact_is_lost()
     {
         await SetUp();
@@ -290,20 +225,6 @@ public sealed class ApiTests : IDisposable
     }
 
     // ---- Zones one after another
-
-    private WateringService Watering => _app.Services.GetRequiredService<WateringService>();
-
-    /// <summary>Lets time pass as the monitor would see it.</summary>
-    private async Task Pass(TimeSpan time)
-    {
-        for (var end = _time.GetUtcNow() + time; _time.GetUtcNow() < end;)
-        {
-            _time.Advance(TimeSpan.FromSeconds(1));
-            await Watering.PollAsync(Ct);
-        }
-    }
-
-    private int? ActiveZone => Watering.Current.Status?.Active?.Zone;
 
     private Task StartSeveral(int restSeconds = 0) => Ok(HttpMethod.Post, "/runs",
         new { zones = new[] { new { zone = 5, minutes = 2 }, new { zone = 2, minutes = 1 }, new { zone = 3, minutes = 1 } }, restSeconds });
@@ -491,12 +412,5 @@ public sealed class ApiTests : IDisposable
         await Ok(HttpMethod.Put, "/controller/options", new { masterValve = false, rainSensor = false, rainSensorNormallyOpen = false });
         Assert.False(_device.MasterValve);
         Assert.False((await Get("/status")).GetProperty("health").GetProperty("options").GetProperty("masterValve").GetBoolean());
-    }
-
-    public void Dispose()
-    {
-        _app.Dispose();
-        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
-        Directory.Delete(_folder, recursive: true);
     }
 }

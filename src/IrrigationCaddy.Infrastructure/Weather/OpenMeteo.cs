@@ -16,7 +16,7 @@ internal sealed class OpenMeteo(WebReader web, TimeProvider time) : IWeatherSour
 
     public Task<WeatherReport> GetAsync(Place place, AppSettings settings, CancellationToken ct) => web.GetAsync(
         $"https://api.open-meteo.com/v1/forecast?latitude={WebReader.Text(place.Latitude)}&longitude={WebReader.Text(place.Longitude)}" +
-        $"&timezone=UTC&timeformat=unixtime&past_days=3&forecast_days=8&current={Current}&hourly={Hourly}",
+        $"&timezone=UTC&timeformat=unixtime&past_days=7&forecast_days=8&current={Current}&hourly={Hourly}",
         root =>
         {
             var now = root.GetProperty("current");

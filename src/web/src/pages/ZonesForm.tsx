@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { api, type Settings, type Zone, type ZoneType } from '../api'
 import { refresh, useAction } from '../data'
-import { flow, rainRate } from '../format'
-import { Amount, Button, ErrorNote, Minutes, Saved, ZoneBadge, inputStyle } from '../ui'
+import { flow, rainRate, speed } from '../format'
+import { Amount, Button, ErrorNote, Minutes, Saved, Select, ZoneBadge, inputStyle } from '../ui'
 
 const types: { value: ZoneType; label: string }[] = [
   { value: 'Spray', label: 'Spray heads' }, { value: 'Rotor', label: 'Rotors' }, { value: 'Drip', label: 'Drip' }, { value: 'Other', label: 'Other' },
@@ -11,7 +11,7 @@ const types: { value: ZoneType; label: string }[] = [
 export function ZonesForm({ zones, settings, rates, label, onDone }: {
   zones: Zone[]
   settings: Settings
-  /** Also offers the optional water rates. */
+  /** Also offers the settings that few people need at first. */
   rates?: boolean
   label: string
   onDone?: () => void
@@ -62,9 +62,17 @@ export function ZonesForm({ zones, settings, rates, label, onDone }: {
             {zone.inUse && rates && (
               <details className="pl-12">
                 <summary className="min-h-8 cursor-pointer text-sm font-medium text-accent">
-                  Water rates{zone.litresPerMinute || zone.millimetresPerHour ? '' : ' (optional)'}
+                  Wind, cover and water rates
                 </summary>
                 <div className="grid gap-3 pt-2 sm:grid-cols-2">
+                  <Select label="In wind" value={zone.windRule} onPick={(v) => change(zone.number, { windRule: v as Zone['windRule'], ownWindLimit: v === 'Own' ? (zone.ownWindLimit ?? 25) : null })} options={[
+                    { value: 'Usual', label: zone.type === 'Drip' ? 'Waters anyway, as drip' : 'Uses the usual limit' }, { value: 'Own', label: 'Has its own limit' }, { value: 'None', label: 'Waters anyway' },
+                  ]} />
+                  {zone.windRule === 'Own' && <Amount label="Its wind limit" unit={speed.unit(settings)} required value={shown(zone.ownWindLimit, speed)} onChange={(v) => change(zone.number, { ownWindLimit: metric(v, speed) })} />}
+                  <label className="flex min-h-11 items-center gap-2 sm:col-span-2">
+                    <input type="checkbox" checked={zone.covered} onChange={(e) => change(zone.number, { covered: e.target.checked })} className="size-5 accent-brand-600" />
+                    Under cover, so rain doesn't reach it
+                  </label>
                   <Amount label="Water used" unit={flow.unit(settings)} value={shown(zone.litresPerMinute, flow)} onChange={(v) => change(zone.number, { litresPerMinute: metric(v, flow) })} />
                   <Amount label="Depth it waters" unit={rainRate.unit(settings)} value={shown(zone.millimetresPerHour, rainRate)} onChange={(v) => change(zone.number, { millimetresPerHour: metric(v, rainRate) })} />
                 </div>

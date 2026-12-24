@@ -9,6 +9,8 @@ public sealed class FakeWeather(TimeProvider time) : IWeatherSource, IPlaceFinde
     public bool Down { get; set; }
     public Func<WeatherHour, WeatherHour> Change { get; set; } = h => h;
 
+    public CurrentWeather Current { get; set; } = new(20, 40, 0, 18, 25, 270, 0);
+
     public string Name => "Fake";
     public int Order => 0;
     public bool CanUse(AppSettings settings) => true;
@@ -21,8 +23,8 @@ public sealed class FakeWeather(TimeProvider time) : IWeatherSource, IPlaceFinde
         {
             Source = Name,
             FetchedAtUtc = now,
-            Current = new CurrentWeather(20, 40, 0, 18, 25, 270, 0),
-            Hours = [.. Enumerable.Range(-72, 240).Select(i => Change(new WeatherHour(now.Date.AddHours(now.Hour + i), 1, 20, 0, 0, 8, 12, 0, 0.2, 0.25)))],
+            Current = Current,
+            Hours = [.. Enumerable.Range(-168, 336).Select(i => Change(new WeatherHour(now.Date.AddHours(now.Hour + i), 1, 20, 0, 0, 8, 12, 0, 0.2, 0.25)))],
         });
     }
 

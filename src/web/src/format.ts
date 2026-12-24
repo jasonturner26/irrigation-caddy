@@ -21,6 +21,13 @@ export const flow = measure('L/min', 'gal/min', 0.264172, [1, 2])
 
 export const temperature = (n: number, s: Units) => `${Math.round(s.units === 'Imperial' ? n * 1.8 + 32 : n) || 0}°`
 
+/** For typing in temperatures. */
+export const degrees = {
+  unit: (s: Units) => (s.units === 'Imperial' ? '°F' : '°C'),
+  number: (n: number, s: Units) => round(s.units === 'Imperial' ? n * 1.8 + 32 : n, 1),
+  toMetric: (n: number, s: Units) => (s.units === 'Imperial' ? (n - 32) / 1.8 : n),
+}
+
 const points = ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest']
 export const compass = (degrees: number) => points[Math.round(degrees / 45) % 8]!
 
@@ -68,13 +75,25 @@ export const date = (iso: string, settings: ClockSettings) =>
     weekday: 'long', month: 'long', day: 'numeric', timeZone: settings.timeZone,
   }).format(new Date(iso))
 
+/** "Today", "Tomorrow", or the weekday within a week, with the time. */
+export function when(iso: string, settings: ClockSettings, now = Date.now()) {
+  const day = (ms: number) => new Intl.DateTimeFormat('en-CA', { timeZone: settings.timeZone }).format(ms)
+  const at = Date.parse(iso)
+  const name =
+    day(at) === day(now) ? 'Today'
+    : day(at) === day(now + 86_400_000) ? 'Tomorrow'
+    : day(at) === day(now - 86_400_000) ? 'Yesterday'
+    : new Intl.DateTimeFormat(undefined, { weekday: 'short', timeZone: settings.timeZone, ...(Math.abs(at - now) > 6 * 86_400_000 && { month: 'short', day: 'numeric' }) }).format(at)
+  return `${name}, ${time(iso, settings)}`
+}
+
 /** "18:30:00" → "18:30" or "6:30 PM" */
 export const timeOfDay = (value: string, settings: ClockSettings) =>
   time(`2000-01-01T${value.slice(0, 5)}:00Z`, { ...settings, timeZone: 'UTC' })
 
 export const allDays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] as const
 
-export function programDays(program: Program) {
+export function programDays(program: Pick<Program, 'days' | 'everyNDays' | 'parity'>) {
   const days =
     program.days.length === 7 ? 'Every day'
     : allDays.filter((d) => program.days.includes(d)).map((d) => d.slice(0, 3)).join(', ')

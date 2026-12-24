@@ -12,4 +12,5 @@ public sealed class User
     public required DateTime CreatedAtUtc { get; init; }
     /// <summary>The dashboard's widgets in order, or null for the usual ones.</summary>
     public List<string>? Dashboard { get; set; }
+    public AlertChoices Alerts { get; set; } = new();
 }

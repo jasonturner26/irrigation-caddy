@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Program } from './api'
-import { allDays, countdown, date, duration, programDays, timeOfDay } from './format'
+import { allDays, countdown, date, degrees, duration, programDays, timeOfDay, when } from './format'
 
 const paris24 = { clockFormat: 'Hours24', timeZone: 'Europe/Paris' } as const
 
@@ -23,10 +23,21 @@ describe('format', () => {
   })
 
   it('describes when a program runs', () => {
-    const program: Program = { number: 1, enabled: true, days: ['Sunday', 'Monday'], parity: 'Any', everyNDays: 0, startTimes: [], zoneMinutes: [] }
+    const program: Pick<Program, 'days' | 'everyNDays' | 'parity'> = { days: ['Sunday', 'Monday'], everyNDays: 0, parity: 'Any' }
     expect(programDays(program)).toBe('Mon, Sun')
     expect(programDays({ ...program, parity: 'Odd' })).toBe('Odd dates that fall on Mon, Sun')
     expect(programDays({ ...program, days: [...allDays], everyNDays: 3 })).toBe('Every 3 days')
     expect(programDays({ ...program, days: [], parity: 'Even' })).toBe('No days chosen')
+  })
+
+  it('names near days', () => {
+    const now = Date.parse('2026-06-01T21:30Z') // 23:30 in Paris
+    expect(when('2026-06-01T21:45Z', paris24, now)).toMatch(/^Today, 23:45$/)
+    expect(when('2026-06-02T04:00Z', paris24, now)).toMatch(/^Tomorrow, 0?6:00$/)
+    expect(when('2026-06-04T04:00Z', paris24, now)).toMatch(/^Thu/)
+  })
+
+  it('converts temperatures both ways', () => {
+    expect(degrees.toMetric(degrees.number(2, { units: 'Imperial' }), { units: 'Imperial' })).toBeCloseTo(2)
   })
 })

@@ -2,7 +2,7 @@ import { HubConnectionBuilder, LogLevel } from '@microsoft/signalr'
 import { QueryClient, useQuery } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
-  ApiError, api, type DayWatering, type Program, type QuickStart, type Session, type Settings, type Snapshot, type Weather, type Zone,
+  ApiError, api, type Alerts, type DayWatering, type Program, type ProgramRun, type QuickStart, type Rules, type Session, type Settings, type Snapshot, type Upcoming, type Weather, type Zone,
 } from './api'
 
 export const queryClient: QueryClient = new QueryClient({
@@ -28,7 +28,11 @@ export const useSession = () => useQuery({ queryKey: ['session'], queryFn: () =>
 export const useSettings = () => useQuery({ queryKey: ['settings'], queryFn: () => api.get<Settings>('/settings') })
 export const useZones = () => useQuery({ queryKey: ['zones'], queryFn: () => api.get<Zone[]>('/zones') })
 export const usePrograms = () =>
-  useQuery({ queryKey: ['programs'], queryFn: () => api.get<{ programs: Program[] | null }>('/programs') })
+  useQuery({ queryKey: ['programs'], queryFn: () => api.get<Program[]>('/programs') })
+export const useUpcoming = () => useQuery({ queryKey: ['upcoming'], queryFn: () => api.get<Upcoming[]>('/upcoming'), refetchInterval: 60_000 })
+export const useProgramRuns = () => useQuery({ queryKey: ['program-runs'], queryFn: () => api.get<ProgramRun[]>('/program-runs'), refetchInterval: 30_000 })
+export const useRules = () => useQuery({ queryKey: ['rules'], queryFn: () => api.get<Rules>('/rules') })
+export const useAlerts = () => useQuery({ queryKey: ['alerts'], queryFn: () => api.get<Alerts>('/alerts') })
 
 export const useWeather = () => useQuery({ queryKey: ['weather'], queryFn: () => api.get<Weather>('/weather'), refetchInterval: 5 * 60_000 })
 export const useQuickStarts = () => useQuery({ queryKey: ['quick-starts'], queryFn: () => api.get<QuickStart[]>('/quick-starts') })
@@ -67,7 +71,11 @@ export function useLiveFeed() {
     hub.on('snapshot', (snapshot: Snapshot) => {
       const before = queryClient.getQueryData<Live>(['live'])
       queryClient.setQueryData(['live'], toLive(snapshot))
-      if (before?.status?.active?.zone !== snapshot.status?.active?.zone) void refresh('history')
+      if (before?.status?.active?.zone !== snapshot.status?.active?.zone) {
+        void refresh('history')
+        // The server notes how a program went just after its last zone closes.
+        setTimeout(() => void refresh('program-runs', 'upcoming'), 1500)
+      }
     })
     hub.onreconnected(() => refresh('live'))
     const start = async () => {

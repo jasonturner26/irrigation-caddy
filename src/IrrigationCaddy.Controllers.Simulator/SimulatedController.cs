@@ -16,7 +16,8 @@ public sealed class SimulatedController(TimeProvider time) : IIrrigationControll
     private readonly List<(ZoneRun Run, DateTimeOffset Start)> _queue = [];
     private readonly ControllerProgram[] _programs = [.. Enumerable.Range(1, 3).Select(n => new ControllerProgram
     {
-        Number = n, Enabled = false, Days = [], StartTimes = [new TimeOnly(6, 0)], ZoneMinutes = new int[Zones],
+        Number = n, Enabled = n == 1, StartTimes = [new TimeOnly(6, 0)],
+        Days = n == 1 ? [DayOfWeek.Monday, DayOfWeek.Wednesday, DayOfWeek.Friday] : [], ZoneMinutes = n == 1 ? [15, 15, 0, 0, 10, 0, 0, 0] : new int[Zones],
     })];
     private bool _enabled = true;
     private ControllerOptions _options = new(MasterValve: true, RainSensor: false, RainSensorNormallyOpen: false);

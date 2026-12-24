@@ -34,8 +34,8 @@ public sealed class RunTracker
         foreach (var run in unfinished) _open.Add(new Open(run, run.PlannedSeconds, run.StartedAtUtc));
     }
 
-    /// <param name="startedBy">Who started the current manual run from this app, or null if nobody did.</param>
-    public Changes Observe(ControllerStatus status, DateTime nowUtc, string? startedBy)
+    /// <param name="origin">Who or what started the current manual run from this app, or null if it came from elsewhere.</param>
+    public Changes Observe(ControllerStatus status, DateTime nowUtc, RunOrigin? origin)
     {
         var started = new List<WateringRun>();
         var ended = new List<WateringRun>();
@@ -71,8 +71,9 @@ public sealed class RunTracker
                 ZoneNumber = active.Zone,
                 ProgramNumber = active.ProgramNumber,
                 Source = active.ProgramNumber is not null ? RunSource.ControllerProgram
-                    : startedBy is not null ? RunSource.App : RunSource.Elsewhere,
-                StartedBy = active.ProgramNumber is null ? startedBy : null,
+                    : origin is null ? RunSource.Elsewhere : origin.ProgramRunId is null ? RunSource.App : RunSource.Program,
+                StartedBy = active.ProgramNumber is null ? origin?.StartedBy : null,
+                ProgramName = active.ProgramNumber is null ? origin?.ProgramName : null,
                 StartedAtUtc = nowUtc.AddSeconds(-Math.Max(0, active.PlannedSeconds - active.SecondsLeft)),
                 PlannedSeconds = active.PlannedSeconds,
             };

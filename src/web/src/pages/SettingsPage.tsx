@@ -5,10 +5,12 @@ import { api, type Settings, type User } from '../api'
 import { refresh, useAction, useLive, useSession, useSettings, useZones } from '../data'
 import { Button, Card, ErrorNote, Field, Fold, Loading, Saved, Switch } from '../ui'
 import { AccountFields, PasswordField } from './AccountFields'
+import { AlertsForm } from './AlertsForm'
 import { ControllerForm } from './ControllerForm'
 import { ControllerOptionsForm } from './ControllerOptionsForm'
 import { LocationForm } from './LocationForm'
 import { PreferenceFields } from './PreferenceFields'
+import { RulesForm } from './RulesForm'
 import { WeatherKeyForm } from './WeatherKeyForm'
 import { ZonesForm } from './ZonesForm'
 
@@ -27,9 +29,11 @@ export function SettingsPage() {
         <p role="status" className="rounded-xl bg-tint px-4 py-3">You still sign in with the name {user.email}. Add your email under Your account.</p>
       )}
       <Winter />
-      <Fold title="Zones" hint="Names, types, usual times and water rates">
+      <Fold title="Zones" hint="Names, types, usual times, wind and water rates">
         <ZonesForm key={`${s.controllerAddress} ${s.units} ${zones.data.length}`} zones={zones.data} settings={s} rates label="Save zones" />
       </Fold>
+      <Fold title="Wind, rain and watering rules" hint="When programs wait or skip"><RulesForm settings={s} /></Fold>
+      <Fold title="Alerts" hint="On your phone, in a browser or by email"><AlertsForm email={user.email} /></Fold>
       <Fold title="Place" hint={s.placeName ?? (s.latitude === null ? 'Not set, so there is no weather yet' : `${s.latitude}, ${s.longitude}`)}>
         <LocationForm key={`${s.latitude} ${s.longitude}`} settings={s} />
       </Fold>
@@ -37,7 +41,7 @@ export function SettingsPage() {
       <Fold title="Units, time and limits"><General settings={s} /></Fold>
       <Fold title="Master valve and rain sensor"><ControllerOptionsForm /></Fold>
       <Fold title="Controller" hint={s.controllerAddress ?? undefined}>
-        <ControllerForm address={s.controllerAddress} onDone={() => refresh('settings', 'zones', 'programs', 'live')} />
+        <ControllerForm address={s.controllerAddress} onDone={() => refresh('settings', 'zones', 'controller-programs', 'live')} />
       </Fold>
       <Fold title="People" hint="Everyone here can change everything"><People self={user} /></Fold>
       <Fold title="Your account" hint={user.email}>
