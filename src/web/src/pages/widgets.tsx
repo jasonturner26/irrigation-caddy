@@ -5,8 +5,8 @@ import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { api, type Settings, type Weather } from '../api'
 import { Bar, Chart, Legend } from '../charts'
-import { refresh, useAction, useDays, useLive, useProgramRuns, useQuickStarts, useRules, useSettings, useUpcoming, useWeather, useZones } from '../data'
-import { compass, dayAndMonth, duration, rain, sky, speed, temperature, time, weekday } from '../format'
+import { refresh, useAction, useLive, useProgramRuns, useQuickStarts, useReport, useRules, useSettings, useUpcoming, useWeather, useZones } from '../data'
+import { change, compass, dayAndMonth, duration, gardenDay, money, rain, sky, speed, temperature, time, volume, weekday } from '../format'
 import { Button, Card, Choice, ErrorNote, Loading } from '../ui'
 import { LiveCard, isReady, nameOf } from './LiveCard'
 import { UpcomingList, Waiting } from './Programs'
@@ -19,10 +19,11 @@ export const widgets: Record<string, { name: string; about: string; Show: () => 
   wind: { name: 'Wind', about: 'Wind and gusts over the next day', Show: Wind },
   warnings: { name: 'Weather warnings', about: 'Official warnings, in Canada and the United States', Show: Warnings },
   graph: { name: 'Watering graph', about: 'Minutes watered on each day', Show: Graph },
+  use: { name: 'Water use', about: 'How much the last 30 days took, by zone, and what the weather saved', Show: WaterUse },
   health: { name: 'Controller health', about: 'Contact, clock, master valve and rain sensor', Show: Health },
 }
 
-export const usual = ['live', 'next', 'quick', 'weather', 'wind', 'warnings', 'graph', 'health']
+export const usual = ['live', 'next', 'quick', 'weather', 'wind', 'warnings', 'graph', 'use', 'health']
 
 const icons: Record<string, LucideIcon> = {
   Clear: Sun, 'Partly cloudy': CloudSun, Cloudy: Cloud, Fog: CloudFog, Drizzle: CloudDrizzle, Rain: CloudRain, 'Freezing rain': CloudRain,
@@ -217,9 +218,45 @@ function Warnings() {
   )
 }
 
+const lastDays = (settings: Settings | undefined, days: number): [string, string] => {
+  const garden = settings ?? { timeZone: 'UTC' }
+  return [gardenDay(garden, 1 - days), gardenDay(garden)]
+}
+
+function WaterUse() {
+  const settings = useSettings().data
+  const zones = useZones().data
+  const report = useReport(...lastDays(settings, 30)).data
+  if (!settings || !zones || !report) return <Card title="Water use"><Loading /></Card>
+  const { total, before, saved } = report
+  const compared = change(total.minutes, before?.minutes)
+  const most = [...report.zones].sort((a, b) => b.minutes - a.minutes).slice(0, 4)
+  return (
+    <Card title="Water use" action={<Link to="/reports" className="text-sm font-medium text-accent">Reports</Link>}>
+      <p><span className="text-2xl font-semibold">{total.litres === null ? duration(Math.round(total.minutes)) : volume.text(total.litres, settings)}</span> <span className="text-soft">in the last 30 days</span></p>
+      <p className="text-sm text-soft">
+        {total.litres !== null && `${duration(Math.round(total.minutes))} of watering. `}
+        {total.cost !== null && `About ${money(total.cost, settings.currency!)}. `}
+        {compared && `Watered ${compared} the 30 days before.`}
+      </p>
+      <ul className="mt-3 space-y-2">
+        {most.map((z) => (
+          <li key={z.zone}>
+            <p className="flex justify-between gap-3 text-sm"><span className="min-w-0 truncate">{nameOf(zones, z.zone)}</span><span className="tabular-nums">{duration(Math.round(z.minutes))}</span></p>
+            <div className="mt-1 h-2 rounded-r bg-series1" style={{ width: `${(z.minutes / most[0]!.minutes) * 100}%` }} />
+          </li>
+        ))}
+      </ul>
+      {saved.programRuns > 0 && <p className="mt-3 text-sm">The weather saved {duration(Math.round(saved.minutes))}{saved.litres !== null && `, or ${volume.text(saved.litres, settings)}`}.</p>}
+    </Card>
+  )
+}
+
 function Graph() {
   const [span, setSpan] = useState('14')
-  const days = useDays(Number(span)).data
+  const settings = useSettings().data
+  const report = useReport(...lastDays(settings, Number(span))).data
+  const days = report?.days
   const zones = useZones().data
   if (!days || !zones) return <Card title="Watering graph"><Loading /></Card>
   const totals = days.map((d) => Math.round(d.zones.reduce((sum, z) => sum + z.minutes, 0)))

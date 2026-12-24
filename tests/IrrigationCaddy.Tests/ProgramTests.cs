@@ -120,6 +120,8 @@ public sealed class ProgramTests : AppTests
         Assert.Equal("Skipped", State(run));
         Assert.StartsWith("Gave up at 14:00. Wind of 45 km/h", Reason(run));
         Assert.False(_device.HasAnythingPending);
+        var saved = (await Get("/reports?from=2026-06-01&to=2026-06-01")).GetProperty("saved");
+        Assert.Equal((1, 5.0), (saved.GetProperty("programRuns").GetInt32(), saved.GetProperty("minutes").GetDouble()));
         Assert.Contains("Wind", (await _alerts.WaitForAsync(AlertKind.ProgramSkipped)).Text);
     }
 

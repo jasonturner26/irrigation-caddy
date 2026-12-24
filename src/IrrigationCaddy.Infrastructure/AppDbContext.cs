@@ -17,6 +17,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<QuickStart> QuickStarts => Set<QuickStart>();
     public DbSet<WateringProgram> Programs => Set<WateringProgram>();
     public DbSet<ProgramRun> ProgramRuns => Set<ProgramRun>();
+    public DbSet<DailyWeather> Weather => Set<DailyWeather>();
     public DbSet<AppSettings> Settings => Set<AppSettings>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder builder)
@@ -59,6 +60,11 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         {
             e.HasIndex(r => r.StartedAtUtc);
             e.HasIndex(r => r.Outcome);
+        });
+        model.Entity<DailyWeather>(e =>
+        {
+            e.HasKey(w => w.Date);
+            e.Property(w => w.Date).ValueGeneratedNever();
         });
         // One row only.
         model.Entity<AppSettings>(e =>

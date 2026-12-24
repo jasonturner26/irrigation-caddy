@@ -21,6 +21,7 @@ public static class InfrastructureServices
             .AddScoped<IQuickStartStore, QuickStartStore>()
             .AddScoped<IProgramStore, ProgramStore>()
             .AddScoped<IProgramRunStore, ProgramRunStore>()
+            .AddScoped<IDailyWeatherStore, DailyWeatherStore>()
             .AddScoped<IUserStore, UserStore>();
 
         // One client for the life of the app; its connections are renewed so that address changes are noticed.

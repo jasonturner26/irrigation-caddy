@@ -10,6 +10,7 @@ import { ControllerForm } from './ControllerForm'
 import { ControllerOptionsForm } from './ControllerOptionsForm'
 import { LocationForm } from './LocationForm'
 import { PreferenceFields } from './PreferenceFields'
+import { PriceForm } from './PriceForm'
 import { RulesForm } from './RulesForm'
 import { WeatherKeyForm } from './WeatherKeyForm'
 import { ZonesForm } from './ZonesForm'
@@ -39,6 +40,7 @@ export function SettingsPage() {
       </Fold>
       <Fold title="Second weather source" hint={s.hasOpenWeatherKey ? 'OpenWeather' : 'None, and none is needed'}><WeatherKeyForm hasKey={s.hasOpenWeatherKey} /></Fold>
       <Fold title="Units, time and limits"><General settings={s} /></Fold>
+      <Fold title="Water price" hint={s.waterPrice === null ? 'Optional, for costs in reports' : undefined}><PriceForm key={s.units} settings={s} /></Fold>
       <Fold title="Master valve and rain sensor"><ControllerOptionsForm /></Fold>
       <Fold title="Controller" hint={s.controllerAddress ?? undefined}>
         <ControllerForm address={s.controllerAddress} onDone={() => refresh('settings', 'zones', 'controller-programs', 'live')} />

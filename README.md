@@ -8,10 +8,12 @@ works on phones. Everything it uses is free.
 - **Programs that watch the weather.** They wait for a calm spell when it is windy, water drip zones meanwhile, and skip
   for rain and frost. Each says why. Set the minutes yourself, or give the depth of water a zone needs per week.
 - **Alerts** on iPhone and Android with [ntfy](https://ntfy.sh), in browsers and by email
+- **Reports** by zone, day, week and month, with rain and wind beside the watering, water saved by the weather, optional
+  costs, a monthly summary and files for a spreadsheet
 - Limits for wind, gusts, rain and frost, and local rules such as odd dates or no watering at midday
 - Master valve and rain sensor settings, history, and a winter mode that keeps everything off
 
-> **Early version.** Reports and watering by soil moisture come next.
+> **Early version.** Watering by soil moisture comes next.
 
 ## Install
 

@@ -200,7 +200,7 @@ public sealed class ProgramService
             foreach (var zone in left.ToList())
             {
                 if (scene.Check.RainOrFrost(scene.Zones[zone.Zone], now) is not { } wet) continue;
-                Drop(run, zone, Words.Capital(wet));
+                Drop(run, zone, Words.Capital(wet), weather: true);
                 left.Remove(zone);
             }
         }
@@ -219,7 +219,7 @@ public sealed class ProgramService
             {
                 windy = held[0].Reason!;
                 ready = [.. left.Except(held.Select(h => h.Zone))];
-                if (scene.Settings.Rules.WhenWindy == WhenWindy.Skip) foreach (var h in held) Drop(run, h.Zone, Words.Capital(h.Reason!));
+                if (scene.Settings.Rules.WhenWindy == WhenWindy.Skip) foreach (var h in held) Drop(run, h.Zone, Words.Capital(h.Reason!), weather: true);
             }
         }
 
@@ -251,8 +251,8 @@ public sealed class ProgramService
             : $"It waits until {scene.Words.Time(run.GiveUpAtUtc)} at the latest";
     }
 
-    private static void Drop(ProgramRun run, RunZone zone, string note) =>
-        run.Zones = [.. run.Zones.Select(z => z.Zone == zone.Zone ? z with { MinutesLeft = 0, Note = note } : z)];
+    private static void Drop(ProgramRun run, RunZone zone, string note, bool weather = false) =>
+        run.Zones = [.. run.Zones.Select(z => z.Zone == zone.Zone ? z with { MinutesLeft = 0, Note = note, SavedMinutes = weather ? z.MinutesLeft : 0 } : z)];
 
     private string? Obstacle() => _watering.Current switch
     {
@@ -326,7 +326,7 @@ public sealed class ProgramService
     private async Task GiveUpAsync(Scene scene, ProgramRun run, List<RunZone> left, CancellationToken ct)
     {
         var reason = run.Reason ?? "Its time ran out";
-        foreach (var zone in left) Drop(run, zone, $"Dropped: {reason}");
+        foreach (var zone in left) Drop(run, zone, $"Dropped: {reason}", run.WaitsForWeather);
         await EndAsync(scene, run, run.StartedAtUtc is null ? ProgramRunState.Skipped : ProgramRunState.Done, $"Gave up at {scene.Words.Time(run.GiveUpAtUtc)}. {reason}", ct);
     }
 
@@ -335,6 +335,7 @@ public sealed class ProgramService
         var news = run.Reason is null && weather;
         run.State = ProgramRunState.Waiting;
         run.Reason = reason;
+        run.WaitsForWeather = weather;
         await scene.Runs.UpdateAsync(run, ct);
         if (news) _alerts.Add(new Alert(AlertKind.ProgramWaiting, $"{run.ProgramName} is waiting", reason + "."));
     }

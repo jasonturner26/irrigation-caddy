@@ -12,6 +12,7 @@ const kinds: { value: AlertKind; label: string }[] = [
   { value: 'ProgramWaiting', label: 'A program is waiting for better weather' },
   { value: 'ProgramStarted', label: 'A program has started' },
   { value: 'ProgramFinished', label: 'A program is done' },
+  { value: 'MonthlySummary', label: 'A month is over, with how much it took' },
 ]
 
 export function AlertsForm({ email }: { email: string }) {

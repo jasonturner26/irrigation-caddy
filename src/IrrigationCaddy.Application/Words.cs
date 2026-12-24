@@ -14,6 +14,8 @@ public sealed class Words(AppSettings settings)
     public string Speed(double kmh) => Imperial ? $"{Number(kmh * 0.621371, "0")} mph" : $"{Number(kmh, "0")} km/h";
     public string Depth(double mm) => Imperial ? $"{Number(mm / 25.4, "0.##")} in" : $"{Number(mm, "0.#")} mm";
     public string Temperature(double c) => Imperial ? $"{Number(c * 1.8 + 32, "0")} °F" : $"{Number(c, "0")} °C";
+    public string Volume(double litres) => Imperial ? $"{Number(litres * 0.264172, "#,0")} gal" : $"{Number(litres, "#,0")} L";
+    public string Minutes(double minutes) => minutes < 90 ? $"{Number(minutes, "0")} minutes" : $"{Number(minutes / 60, "0.#")} hours";
     public string Time(DateTime utc) =>
         TimeZoneInfo.ConvertTimeFromUtc(utc, _zone).ToString(settings.ClockFormat == ClockFormat.Hours12 ? "h:mm tt" : "HH:mm", CultureInfo.InvariantCulture);
     public static string List(IEnumerable<string> items)
