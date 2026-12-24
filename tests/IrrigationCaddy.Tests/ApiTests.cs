@@ -22,7 +22,10 @@ public sealed class ApiTests : AppTests
         "GET /places?name=paris",
         "GET /dashboard",
         "GET /quick-starts",
-        "GET /statistics/days?days=7",
+        "GET /reports?from=2026-06-01&to=2026-06-02",
+        "GET /reports/runs.csv?from=2026-06-01&to=2026-06-02",
+        "GET /reports/days.csv?from=2026-06-01&to=2026-06-02",
+        "PUT /water-price",
         "PUT /dashboard",
         "PUT /location",
         "PUT /weather-key",
@@ -390,17 +393,12 @@ public sealed class ApiTests : AppTests
     }
 
     [Fact]
-    public async Task Saves_quick_starts_and_adds_up_the_days()
+    public async Task Saves_quick_starts()
     {
         await SetUp();
         await Ok(HttpMethod.Post, "/quick-starts", new { name = "Beds", zones = new[] { new { zone = 2, minutes = 4 } } });
         var quick = Assert.Single((await Get("/quick-starts")).EnumerateArray());
         Assert.Equal(4, quick.GetProperty("zones")[0].GetProperty("minutes").GetInt32());
-        await Ok(HttpMethod.Post, "/runs", Run(2, 4));
-        await Pass(TimeSpan.FromMinutes(5));
-        var days = await Get("/statistics/days?days=3");
-        Assert.Equal(3, days.GetArrayLength());
-        Assert.Equal(4, days[2].GetProperty("zones")[0].GetProperty("minutes").GetDouble());
         await Ok(HttpMethod.Delete, $"/quick-starts/{quick.GetProperty("id").GetString()}");
         Assert.Empty((await Get("/quick-starts")).EnumerateArray());
     }

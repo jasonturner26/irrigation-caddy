@@ -40,6 +40,7 @@ public static class Endpoints
         MapDashboard(api);
         api.MapPrograms();
         api.MapAlerts();
+        api.MapReports();
         api.MapFallback(() => Results.NotFound()).AllowAnonymous();
     }
 
@@ -115,7 +116,7 @@ public static class Endpoints
             return new
             {
                 s.Units, s.ClockFormat, s.TimeZone, s.MaxRunMinutes, s.WinterMode, s.KeepControllerClockCorrect, s.ControllerAddress,
-                s.Latitude, s.Longitude, s.PlaceName, s.ProgramsPausedUntilUtc, hasOpenWeatherKey = !string.IsNullOrEmpty(s.OpenWeatherKey), // the key itself never leaves the server
+                s.Latitude, s.Longitude, s.PlaceName, s.ProgramsPausedUntilUtc, s.WaterPrice, s.Currency, hasOpenWeatherKey = !string.IsNullOrEmpty(s.OpenWeatherKey), // the key itself never leaves the server
             };
         });
 
@@ -306,13 +307,6 @@ public static class Endpoints
         {
             await store.RemoveAsync(id);
             return Results.NoContent();
-        });
-
-        api.MapGet("/statistics/days", async (int days, IRunStore runs, ISettingsStore settings, TimeProvider time, CancellationToken ct) =>
-        {
-            if (days is < 1 or > 400) throw new InvalidInputException("Choose 1 to 400 days.");
-            var zone = TimeZoneInfo.FindSystemTimeZoneById((await settings.GetAsync(ct)).TimeZone);
-            return await WateringStatistics.ByDayAsync(runs, zone, time.GetUtcNow().UtcDateTime, days, ct);
         });
     }
 }

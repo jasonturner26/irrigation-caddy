@@ -25,5 +25,11 @@ public sealed class AppSettings
     public DateTime? ProgramsPausedUntilUtc { get; set; }
     /// <summary>When programs were last checked, so that a start missed while the app was off can be told.</summary>
     public DateTime? ProgramsCheckedAtUtc { get; set; }
+    /// <summary>Optional. What 1000 litres cost, in <see cref="Currency"/>.</summary>
+    public double? WaterPrice { get; set; }
+    /// <summary>A code of three letters, such as "EUR".</summary>
+    public string? Currency { get; set; }
+    /// <summary>The first day of the last month that began with a summary of the one before.</summary>
+    public DateOnly? SummarizedUpTo { get; set; }
     public DeliverySettings Delivery { get; set; } = new();
 }

@@ -54,6 +54,13 @@ public interface IProgramRunStore
     Task RemoveAsync(Guid id, CancellationToken ct = default);
 }
 
+public interface IDailyWeatherStore
+{
+    Task<IReadOnlyList<DailyWeather>> GetAsync(DateOnly from, DateOnly to, CancellationToken ct = default);
+    /// <summary>Adds the days, or replaces what was known about them.</summary>
+    Task SaveAsync(IReadOnlyList<DailyWeather> days, CancellationToken ct = default);
+}
+
 public interface IUserStore
 {
     Task<IReadOnlyList<User>> GetAllAsync(CancellationToken ct = default);

@@ -5,6 +5,7 @@ using IrrigationCaddy.Application;
 using IrrigationCaddy.Application.Alerts;
 using IrrigationCaddy.Application.Controllers;
 using IrrigationCaddy.Application.Programs;
+using IrrigationCaddy.Application.Reports;
 using IrrigationCaddy.Application.Watering;
 using IrrigationCaddy.Application.Weather;
 using IrrigationCaddy.Controllers.IrrigationCaddy;
@@ -48,6 +49,9 @@ services.AddHostedService(s => s.GetRequiredService<AlertService>());
 services.AddSingleton<ProgramService>();
 services.AddHostedService<ProgramMonitor>();
 services.AddHostedService<CheckInMonitor>();
+services.AddScoped<ReportService>();
+services.AddSingleton<MonthlySummary>();
+services.AddHostedService<SummaryMonitor>();
 services.AddScoped<AccountService>();
 
 services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(o =>

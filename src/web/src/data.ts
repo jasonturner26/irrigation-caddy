@@ -1,8 +1,8 @@
 import { HubConnectionBuilder, LogLevel } from '@microsoft/signalr'
-import { QueryClient, useQuery } from '@tanstack/react-query'
+import { QueryClient, keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
-  ApiError, api, type Alerts, type DayWatering, type Program, type ProgramRun, type QuickStart, type Rules, type Session, type Settings, type Snapshot, type Upcoming, type Weather, type Zone,
+  ApiError, api, type Alerts, type Program, type ProgramRun, type QuickStart, type Report, type Rules, type Session, type Settings, type Snapshot, type Upcoming, type Weather, type Zone,
 } from './api'
 
 export const queryClient: QueryClient = new QueryClient({
@@ -38,8 +38,9 @@ export const useWeather = () => useQuery({ queryKey: ['weather'], queryFn: () =>
 export const useQuickStarts = () => useQuery({ queryKey: ['quick-starts'], queryFn: () => api.get<QuickStart[]>('/quick-starts') })
 export const useDashboard = () =>
   useQuery({ queryKey: ['dashboard'], queryFn: () => api.get<{ widgets: string[] | null }>('/dashboard') })
-export const useDays = (days: number) =>
-  useQuery({ queryKey: ['history', 'days', days], queryFn: () => api.get<DayWatering[]>(`/statistics/days?days=${days}`) })
+/** Both dates are in the garden's time zone and count. */
+export const useReport = (from: string, to: string) =>
+  useQuery({ queryKey: ['history', 'report', from, to], queryFn: () => api.get<Report>(`/reports?from=${from}&to=${to}`), placeholderData: keepPreviousData })
 
 /** A snapshot, with the end of the current zone or rest on this device's own clock. */
 export type Live = Snapshot & { endsAt: number | null }

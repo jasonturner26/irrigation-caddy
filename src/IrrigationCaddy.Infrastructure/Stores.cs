@@ -140,3 +140,22 @@ internal sealed class UserStore(AppDbContext db) : IUserStore
         await db.SaveChangesAsync(ct);
     }
 }
+
+internal sealed class DailyWeatherStore(AppDbContext db) : IDailyWeatherStore
+{
+    public async Task<IReadOnlyList<DailyWeather>> GetAsync(DateOnly from, DateOnly to, CancellationToken ct = default) =>
+        await db.Weather.AsNoTracking().Where(w => w.Date >= from && w.Date <= to).OrderBy(w => w.Date).ToListAsync(ct);
+
+    public async Task SaveAsync(IReadOnlyList<DailyWeather> days, CancellationToken ct = default)
+    {
+        if (days.Count == 0) return;
+        var first = days.Min(d => d.Date);
+        var known = await db.Weather.Where(w => w.Date >= first).ToDictionaryAsync(w => w.Date, ct);
+        foreach (var day in days)
+        {
+            if (known.TryGetValue(day.Date, out var old)) db.Entry(old).CurrentValues.SetValues(day);
+            else db.Weather.Add(day);
+        }
+        await db.SaveChangesAsync(ct);
+    }
+}

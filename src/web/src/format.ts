@@ -9,7 +9,7 @@ const measure = (metric: string, imperial: string, factor: number, digits: [numb
   unit: (s: Units) => (s.units === 'Imperial' ? imperial : metric),
   number: (n: number, s: Units) => (s.units === 'Imperial' ? round(n * factor, digits[1]) : round(n, digits[0])),
   text(n: number, s: Units) {
-    return `${this.number(n, s)} ${this.unit(s)}`
+    return `${this.number(n, s).toLocaleString()} ${this.unit(s)}`
   },
   toMetric: (n: number, s: Units) => (s.units === 'Imperial' ? n / factor : n),
 })
@@ -18,6 +18,8 @@ export const rain = measure('mm', 'in', 1 / 25.4, [1, 2])
 export const rainRate = measure('mm/h', 'in/h', 1 / 25.4, [1, 2])
 export const speed = measure('km/h', 'mph', 0.621371, [0, 0])
 export const flow = measure('L/min', 'gal/min', 0.264172, [1, 2])
+
+export const volume = measure('L', 'gal', 0.264172, [0, 0])
 
 export const temperature = (n: number, s: Units) => `${Math.round(s.units === 'Imperial' ? n * 1.8 + 32 : n) || 0}°`
 
@@ -105,6 +107,29 @@ export function programDays(program: Pick<Program, 'days' | 'everyNDays' | 'pari
     : ''
   if (!rule) return days
   return program.days.length === 7 ? rule : `${rule} that fall on ${days}`
+}
+
+/** Today in the garden, moved by some days. "2026-06-01" */
+export const gardenDay = (settings: Pick<Settings, 'timeZone'>, move = 0) => {
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: settings.timeZone }).format(Date.now())
+  return addDays(today, move)
+}
+
+export const addDays = (day: string, count: number) => new Date(Date.parse(day + 'T12:00Z') + count * 86_400_000).toISOString().slice(0, 10)
+
+export const money = (amount: number, currency: string) => {
+  try {
+    return new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(amount)
+  } catch {
+    return `${amount.toFixed(2)} ${currency}`
+  }
+}
+
+/** "20% more", compared with before. Null if there is nothing to compare with. */
+export function change(now: number, before: number | undefined) {
+  if (!before) return null
+  const percent = Math.round((now / before - 1) * 100)
+  return percent === 0 ? 'the same as' : `${Math.abs(percent)}% ${percent > 0 ? 'more than' : 'less than'}`
 }
 
 /** "2026-06-01" → "Mon", in whatever the reader's language is */

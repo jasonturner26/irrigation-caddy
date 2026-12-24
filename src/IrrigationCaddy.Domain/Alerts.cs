@@ -10,6 +10,7 @@ public enum AlertKind
     ProgramWaiting,
     /// <summary>Lost contact, a zone that didn't start, and other faults.</summary>
     Problem,
+    MonthlySummary,
 }
 
 /// <summary>A browser or installed app that agreed to receive push messages.</summary>

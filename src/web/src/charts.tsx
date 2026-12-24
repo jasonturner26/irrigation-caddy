@@ -45,7 +45,7 @@ export function Chart({ label, ticks, max, slots, tip, children, table }: Frame)
           {axis.map((value) => (
             <g key={value}>
               <line x1={left} x2={width} y1={y(value)} y2={y(value)} className="stroke-line" />
-              <text x={left - 6} y={y(value) + 3.5} textAnchor="end" className="fill-soft text-[10px] tabular-nums">{value}</text>
+              <text x={left - 6} y={y(value) + 3.5} textAnchor="end" className="fill-soft text-[10px] tabular-nums">{value >= 1000 ? `${value / 1000}k` : value}</text>
             </g>
           ))}
           {children({ x, y, hover, band })}

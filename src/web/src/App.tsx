@@ -6,6 +6,7 @@ import { queryClient, useAction, useLiveFeed, useSession } from './data'
 import { Dashboard } from './pages/Dashboard'
 import { History } from './pages/History'
 import { Programs } from './pages/Programs'
+import { Reports } from './pages/Reports'
 import { RunNow } from './pages/RunNow'
 import { SettingsPage } from './pages/SettingsPage'
 import { Setup } from './pages/Setup'
@@ -66,6 +67,7 @@ function Main({ user }: { user: User }) {
       <main className={`mx-auto space-y-4 p-4 ${pathname === '/' ? '' : 'max-w-2xl'}`}>
         <Routes>
           {pages.map(({ to, page }) => <Route key={to} path={to} element={page} />)}
+          <Route path="/reports" element={<Reports />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

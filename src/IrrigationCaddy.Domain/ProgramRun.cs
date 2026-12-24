@@ -16,7 +16,8 @@ public enum ProgramRunState
 /// <param name="Minutes">What the zone was to get in all.</param>
 /// <param name="MinutesLeft">What it still has to get.</param>
 /// <param name="Note">Why it was skipped.</param>
-public sealed record RunZone(int Zone, int Minutes, double MinutesLeft, string? Note = null);
+/// <param name="SavedMinutes">What it didn't get because of the weather.</param>
+public sealed record RunZone(int Zone, int Minutes, double MinutesLeft, string? Note = null, double SavedMinutes = 0);
 
 /// <summary>One start of a program, whether or not it watered.</summary>
 public sealed class ProgramRun
@@ -34,6 +35,7 @@ public sealed class ProgramRun
     public ProgramRunState State { get; set; }
     /// <summary>In plain words, why it is waiting, was skipped or ended early.</summary>
     public string? Reason { get; set; }
+    public bool WaitsForWeather { get; set; }
     public List<RunZone> Zones { get; set; } = [];
     public DateTime? StartedAtUtc { get; set; }
     public DateTime? EndedAtUtc { get; set; }

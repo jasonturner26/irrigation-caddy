@@ -47,6 +47,7 @@ public sealed class WeatherService(IServiceScopeFactory scopes, IEnumerable<IWea
                 try
                 {
                     Current = new WeatherState(await source.GetAsync(place, settings, ct), warnings, null);
+                    await KeepDaysAsync(scope.ServiceProvider.GetRequiredService<IDailyWeatherStore>(), TimeZoneInfo.FindSystemTimeZoneById(settings.TimeZone), ct);
                     return true;
                 }
                 catch (WeatherException e) { log.LogWarning(e, "No weather from {Source}", source.Name); }
@@ -55,6 +56,18 @@ public sealed class WeatherService(IServiceScopeFactory scopes, IEnumerable<IWea
             return false;
         }
         finally { _lock.Release(); }
+    }
+
+    /// <summary>Remembers today and the days before. Only whole days, since not every source knows the past.</summary>
+    private Task KeepDaysAsync(IDailyWeatherStore store, TimeZoneInfo zone, CancellationToken ct)
+    {
+        DateOnly Day(DateTime utc) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(utc, zone));
+        var today = Day(time.GetUtcNow().UtcDateTime);
+        var whole = Current.Report!.Hours.GroupBy(h => Day(h.StartUtc)).Where(g => g.Key <= today && g.Sum(h => h.Hours) >= 23).SelectMany(g => g);
+        return store.SaveAsync([.. WeatherDay.From(whole, zone).Select(d => new DailyWeather
+        {
+            Date = d.Date, Low = d.Low, High = d.High, Rain = d.Rain, Wind = d.Wind, Gust = d.Gust, Evapotranspiration = d.Evapotranspiration,
+        })], ct);
     }
 
     private async Task<IReadOnlyList<WeatherWarning>> GetWarningsAsync(Place place, CancellationToken ct)

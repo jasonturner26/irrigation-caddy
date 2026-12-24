@@ -1,4 +1,5 @@
 import { useInfiniteQuery } from '@tanstack/react-query'
+import { NavLink } from 'react-router'
 import { api, type Run } from '../api'
 import { useSettings, useZones } from '../data'
 import { date, duration, time } from '../format'
@@ -24,6 +25,7 @@ export function History() {
   return (
     <>
       <h1 className="text-2xl font-semibold">History</h1>
+      <HistoryTabs />
       {days.size === 0 && <p className="py-10 text-center text-soft">Watering will be listed here, whoever or whatever starts it.</p>}
       {[...days].map(([day, runs]) => (
         <Card key={day} title={day}>
@@ -64,3 +66,11 @@ function result(run: Run) {
   const seconds = (Date.parse(run.endedAtUtc!) - Date.parse(run.startedAtUtc)) / 1000
   return `Stopped after ${seconds < 60 ? `${Math.max(0, Math.round(seconds))} s` : duration(Math.round(seconds / 60))}`
 }
+
+export const HistoryTabs = () => (
+  <nav aria-label="History" className="flex gap-1 rounded-xl border border-line bg-card p-1">
+    {[{ to: '/history', label: 'Every run' }, { to: '/reports', label: 'Reports' }].map((t) => (
+      <NavLink key={t.to} to={t.to} className="flex min-h-10 flex-1 items-center justify-center rounded-lg text-soft aria-[current=page]:bg-brand-600 aria-[current=page]:font-medium aria-[current=page]:text-white">{t.label}</NavLink>
+    ))}
+  </nav>
+)

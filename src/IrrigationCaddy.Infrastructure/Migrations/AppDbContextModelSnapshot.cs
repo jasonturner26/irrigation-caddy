@@ -29,6 +29,9 @@ namespace IrrigationCaddy.Infrastructure.Migrations
                     b.Property<string>("ControllerAddress")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Currency")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Delivery")
                         .IsRequired()
                         .HasColumnType("TEXT");
@@ -61,6 +64,9 @@ namespace IrrigationCaddy.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<DateOnly?>("SummarizedUpTo")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("TimeZone")
                         .IsRequired()
                         .HasColumnType("TEXT");
@@ -69,12 +75,43 @@ namespace IrrigationCaddy.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<double?>("WaterPrice")
+                        .HasColumnType("REAL");
+
                     b.Property<bool>("WinterMode")
                         .HasColumnType("INTEGER");
 
                     b.HasKey("Id");
 
                     b.ToTable("Settings");
+                });
+
+            modelBuilder.Entity("IrrigationCaddy.Domain.DailyWeather", b =>
+                {
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("TEXT");
+
+                    b.Property<double?>("Evapotranspiration")
+                        .HasColumnType("REAL");
+
+                    b.Property<double?>("Gust")
+                        .HasColumnType("REAL");
+
+                    b.Property<double>("High")
+                        .HasColumnType("REAL");
+
+                    b.Property<double>("Low")
+                        .HasColumnType("REAL");
+
+                    b.Property<double>("Rain")
+                        .HasColumnType("REAL");
+
+                    b.Property<double>("Wind")
+                        .HasColumnType("REAL");
+
+                    b.HasKey("Date");
+
+                    b.ToTable("Weather");
                 });
 
             modelBuilder.Entity("IrrigationCaddy.Domain.ProgramRun", b =>
@@ -114,6 +151,9 @@ namespace IrrigationCaddy.Infrastructure.Migrations
                     b.Property<string>("State")
                         .IsRequired()
                         .HasColumnType("TEXT");
+
+                    b.Property<bool>("WaitsForWeather")
+                        .HasColumnType("INTEGER");
 
                     b.Property<string>("Zones")
                         .IsRequired()

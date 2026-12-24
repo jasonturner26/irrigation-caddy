@@ -22,7 +22,7 @@ export function LiveCard({ live, zones, action }: { live: Live; zones: Zone[]; a
   const done = planned ? Math.min(100, Math.max(0, 100 - (left / planned) * 100)) : 0
   const coming = sequence ? sequence.steps.slice(sequence.index + 1) : live.status!.waiting
   const heading = { Watering: 'Watering now', Resting: 'Resting. Next is', Paused: 'Paused' }[state]
-  const by = sequence?.programName ? `by the program ${sequence.programName}` : active?.programNumber ? `by program ${active.programNumber} in the controller` : ''
+  const by = sequence?.programName ? `by ${sequence.programName}` : active?.programNumber ? `by program ${active.programNumber} in the controller` : ''
   const ghost = 'inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-white/40 px-3 font-medium hover:bg-white/10 disabled:opacity-55'
   return (
     <section aria-label="Watering now" className="rounded-2xl bg-brand-900 p-5 text-white">

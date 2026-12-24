@@ -21,6 +21,9 @@ export interface Settings {
   placeName: string | null
   hasOpenWeatherKey: boolean
   programsPausedUntilUtc: string | null
+  /** Per 1000 litres. */
+  waterPrice: number | null
+  currency: string | null
 }
 
 export interface Zone {
@@ -131,9 +134,30 @@ export interface Weather {
   days: WeatherDay[] | null
 }
 
-export interface DayWatering {
+export interface ReportDay {
   date: string
   zones: { zone: number; minutes: number }[]
+  rain: number | null
+  wind: number | null
+  low: number | null
+  high: number | null
+}
+
+export interface Totals {
+  minutes: number
+  litres: number | null
+  cost: number | null
+  zonesWithoutFlow: number
+}
+
+export interface Report {
+  from: string
+  to: string
+  days: ReportDay[]
+  zones: { zone: number; runs: number; minutes: number; litres: number | null; millimetres: number; depthIsTypical: boolean }[]
+  total: Totals
+  before: Totals | null
+  saved: { programRuns: number; minutes: number; litres: number | null }
 }
 
 /** One of the controller's own programs. */
@@ -207,7 +231,7 @@ export interface Rules {
   notUntil: string | null
 }
 
-export type AlertKind = 'ProgramStarted' | 'ProgramFinished' | 'ProgramSkipped' | 'ProgramWaiting' | 'Problem'
+export type AlertKind = 'ProgramStarted' | 'ProgramFinished' | 'ProgramSkipped' | 'ProgramWaiting' | 'Problem' | 'MonthlySummary'
 
 export interface Delivery {
   ntfyServer: string
