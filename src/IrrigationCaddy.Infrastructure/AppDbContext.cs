@@ -80,6 +80,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             e.HasKey(SettingsKey);
             AsJson(e.Property(s => s.Rules));
             AsJson(e.Property(s => s.Delivery));
+            AsJson(e.Property(s => s.HomeAssistant));
         });
     }
 

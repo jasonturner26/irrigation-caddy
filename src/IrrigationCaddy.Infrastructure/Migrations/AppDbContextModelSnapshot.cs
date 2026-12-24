@@ -75,6 +75,10 @@ namespace IrrigationCaddy.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("HomeAssistant")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.Property<bool>("KeepControllerClockCorrect")
                         .HasColumnType("INTEGER");
 

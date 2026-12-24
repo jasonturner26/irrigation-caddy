@@ -3,6 +3,7 @@ using IrrigationCaddy.Application;
 using IrrigationCaddy.Application.Alerts;
 using IrrigationCaddy.Application.Weather;
 using IrrigationCaddy.Infrastructure.Alerts;
+using IrrigationCaddy.Infrastructure.Mqtt;
 using IrrigationCaddy.Infrastructure.Weather;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -44,6 +45,7 @@ public static class InfrastructureServices
 
         services.AddSingleton<IAlertRoute, NtfyRoute>().AddSingleton<IAlertRoute, PushRoute>().AddSingleton<IAlertRoute, MailRoute>().AddSingleton<IAlertRoute, WebhookRoute>()
             .AddSingleton<ICheckIn, CheckIn>();
+        services.AddHostedService<MqttMonitor>();
         return services;
     }
 }

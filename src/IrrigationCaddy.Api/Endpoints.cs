@@ -43,6 +43,7 @@ public static class Endpoints
         api.MapAlerts();
         api.MapReports();
         api.MapSoil();
+        api.MapHomeAssistant();
         api.MapFallback(() => Results.NotFound()).AllowAnonymous();
     }
 

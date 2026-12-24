@@ -9,6 +9,7 @@ import { AlertsForm } from './AlertsForm'
 import { ConnectionsForm } from './ConnectionsForm'
 import { ControllerForm } from './ControllerForm'
 import { ControllerOptionsForm } from './ControllerOptionsForm'
+import { HomeAssistantForm } from './HomeAssistantForm'
 import { LocationForm } from './LocationForm'
 import { PreferenceFields } from './PreferenceFields'
 import { PriceForm } from './PriceForm'
@@ -37,6 +38,7 @@ export function SettingsPage() {
       <Fold title="Wind, rain and watering rules" hint="When programs wait or skip"><RulesForm settings={s} /></Fold>
       <Fold title="Alerts" hint="On your phone, in a browser or by email"><AlertsForm email={user.email} /></Fold>
       <Fold title="Assistants and shortcuts" hint="Set up by talking to an AI, or water with Siri"><ConnectionsForm settings={s} /></Fold>
+      <Fold title="Home Assistant" hint="Also the way to Google Home, Alexa and Apple Home"><HomeAssistantForm /></Fold>
       <Fold title="Place" hint={s.placeName ?? (s.latitude === null ? 'Not set, so there is no weather yet' : `${s.latitude}, ${s.longitude}`)}>
         <LocationForm key={`${s.latitude} ${s.longitude}`} settings={s} />
       </Fold>

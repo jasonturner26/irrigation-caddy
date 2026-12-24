@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <InternalsVisibleTo Include="IrrigationCaddy.Tests" />
+    <PackageReference Include="MQTTnet" Version="5.2.0.1603" />
     <ProjectReference Include="../IrrigationCaddy.Application/IrrigationCaddy.Application.csproj" />
     <PackageReference Include="Lib.Net.Http.WebPush" Version="3.3.1" />
     <PackageReference Include="MailKit" Version="5.2.0" />
