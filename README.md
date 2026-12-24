@@ -11,6 +11,7 @@ works on phones. Everything it uses is free.
 - **Soil moisture without a sensor**, estimated for each zone from its plants, soil, rain, sun, wind and watering
 - **Rehearsals** that note what a program would do and water nothing
 - **Setup by talking to an AI.** An assistant such as Claude interviews you, then sets up zones, rules and programs
+- **Home Assistant**, with a valve and a soil sensor for each zone and a switch for each program
 - **Siri and other shortcuts**, with access keys that do only what you allow
 - **Alerts** on iPhone and Android with [ntfy](https://ntfy.sh), in browsers, by email and to a webhook
 - **Reports** by zone, day, week and month, with rain and wind beside the watering, water saved by the weather, optional
@@ -18,7 +19,7 @@ works on phones. Everything it uses is free.
 - Limits for wind, gusts, rain and frost, and local rules such as odd dates or no watering at midday
 - Master valve and rain sensor settings, history, and a winter mode that keeps everything off
 
-> **Early version.** Home Assistant comes next.
+> **Early version.** It has been tested much more with a pretend controller than with real ones. Reports are welcome.
 
 ## Install
 
@@ -62,6 +63,12 @@ claude mcp add --transport http garden http://<this computer>:8080/mcp
 
 Keys also open the web API, with the header `Authorization: Bearer <key>`: for example `POST /api/quick-starts/<id>/run`,
 `POST /api/programs/<id>/run` and `DELETE /api/runs/current`. No key can reach accounts, passwords or alert settings.
+
+## Home Assistant
+
+You need an MQTT broker, such as Home Assistant's Mosquitto add-on, and its MQTT integration. Enter the broker's address
+in this app under Settings, Home Assistant, and the garden appears there by itself. Opening a zone's valve waters it for
+its usual minutes. Through Home Assistant, zones can also reach Google Home, Alexa and Apple Home.
 
 ## Good to know
 

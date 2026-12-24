@@ -49,6 +49,19 @@ export interface Ground {
   needPercent: number
 }
 
+export interface HomeAssistant {
+  /** Null for off. */
+  host: string | null
+  port: number
+  tls: boolean
+  userName: string | null
+  hasPassword: boolean
+  topic: string
+  discoveryPrefix: string
+  connected: boolean
+  problem: string | null
+}
+
 export interface AccessKey {
   id: string
   name: string

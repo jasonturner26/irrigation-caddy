@@ -32,4 +32,5 @@ public sealed class AppSettings
     /// <summary>The first day of the last month that began with a summary of the one before.</summary>
     public DateOnly? SummarizedUpTo { get; set; }
     public DeliverySettings Delivery { get; set; } = new();
+    public HomeAssistantSettings HomeAssistant { get; set; } = new();
 }

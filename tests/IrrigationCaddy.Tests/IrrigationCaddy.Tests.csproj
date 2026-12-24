@@ -6,6 +6,7 @@
   </PropertyGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="MQTTnet.Server" Version="5.2.0.1603" />
     <ProjectReference Include="../../src/IrrigationCaddy.Api/IrrigationCaddy.Api.csproj" />
     <PackageReference Include="xunit.v3" Version="4.0.4" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.16" />

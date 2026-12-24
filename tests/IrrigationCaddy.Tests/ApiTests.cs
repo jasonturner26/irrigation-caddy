@@ -27,6 +27,8 @@ public sealed class ApiTests : AppTests
         "GET /reports/days.csv?from=2026-06-01&to=2026-06-02",
         "PUT /water-price",
         "GET /soil",
+        "GET /home-assistant",
+        "PUT /home-assistant",
         "GET /keys",
         "POST /keys",
         "DELETE /keys/a0000000-0000-0000-0000-000000000001",
