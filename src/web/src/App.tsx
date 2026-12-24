@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router'
 import { api, type User } from './api'
 import { queryClient, useAction, useLiveFeed, useSession } from './data'
+import { currentLook, setLook } from './look'
 import { Connect } from './pages/Connect'
 import { Dashboard } from './pages/Dashboard'
 import { History } from './pages/History'
@@ -14,7 +15,7 @@ import { Setup } from './pages/Setup'
 import { SignIn } from './pages/SignIn'
 import { SoilPage } from './pages/SoilPage'
 import { Walk } from './pages/Walk'
-import { ErrorNote, Loading } from './ui'
+import { Choice, ErrorNote, Loading } from './ui'
 
 export function App() {
   const session = useSession()
@@ -82,6 +83,7 @@ function Main({ user }: { user: User }) {
 
 function AccountMenu({ user }: { user: User }) {
   const [open, setOpen] = useState(false)
+  const [look, pickLook] = useState(currentLook)
   const menu = useRef<HTMLDivElement>(null)
   const { busy, error, run } = useAction()
   useEffect(() => {
@@ -105,10 +107,14 @@ function AccountMenu({ user }: { user: User }) {
         <CircleUserRound className="size-6 shrink-0" aria-hidden />
       </button>
       {open && (
-        <div className="absolute right-0 z-20 mt-1 w-64 overflow-hidden rounded-2xl border border-line bg-card shadow-lg">
+        <div className="absolute right-0 z-20 mt-1 w-72 overflow-hidden rounded-2xl border border-line bg-card shadow-lg">
           <div className="border-b border-line px-4 py-3">
             <p className="truncate font-medium">{user.name}</p>
             <p className="truncate text-sm text-soft">{user.email}</p>
+          </div>
+          <div className="border-b border-line p-3">
+            <Choice label="Look on this device" value={look} onPick={(next) => { setLook(next); pickLook(next) }}
+              options={[{ value: 'auto', label: 'Auto' }, { value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }]} />
           </div>
           <Link to="/settings" className={item} onClick={() => setOpen(false)}><SettingsIcon className="size-5 text-soft" aria-hidden /> Settings</Link>
           <button type="button" disabled={!!busy} className={item} onClick={signOut}><LogOut className="size-5 text-soft" aria-hidden /> Sign out</button>

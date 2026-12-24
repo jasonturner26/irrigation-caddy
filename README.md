@@ -1,3 +1,5 @@
+<img src="src/web/public/icon.svg" alt="" width="96">
+
 # Irrigation Caddy
 
 A self-hosted replacement for the web interface of Irrigation Caddy sprinkler controllers. It runs in Docker and
@@ -18,6 +20,7 @@ works on phones. Everything it uses is free.
 - **Reports** by zone, day, week and month, with rain and wind beside the watering, water saved by the weather, optional
   costs, a monthly summary and files for a spreadsheet
 - Limits for wind, gusts, rain and frost, and local rules such as odd dates or no watering at midday
+- Light and dark looks, chosen on each device
 - Master valve and rain sensor settings, history, and a winter mode that keeps everything off
 
 ![The dashboard, with wind, weather, a watering graph and quick starts](docs/images/dashboard.png)
