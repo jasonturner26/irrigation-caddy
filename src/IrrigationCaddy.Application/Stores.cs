@@ -21,6 +21,15 @@ public interface IRunStore
     Task UpdateAsync(WateringRun run, CancellationToken ct = default);
     Task<IReadOnlyList<WateringRun>> GetUnfinishedAsync(CancellationToken ct = default);
     Task<IReadOnlyList<WateringRun>> GetRecentAsync(DateTime? beforeUtc, int take, CancellationToken ct = default);
+    /// <summary>Runs that started at or after a time, oldest first.</summary>
+    Task<IReadOnlyList<WateringRun>> GetSinceAsync(DateTime fromUtc, CancellationToken ct = default);
+}
+
+public interface IQuickStartStore
+{
+    Task<IReadOnlyList<QuickStart>> GetAllAsync(CancellationToken ct = default);
+    Task AddAsync(QuickStart quickStart, CancellationToken ct = default);
+    Task RemoveAsync(Guid id, CancellationToken ct = default);
 }
 
 /// <summary>Pushes the latest state to open browsers.</summary>

@@ -29,14 +29,23 @@ namespace IrrigationCaddy.Infrastructure.Migrations
                     b.Property<string>("ControllerAddress")
                         .HasColumnType("TEXT");
 
-                    b.Property<string>("ControllerType")
-                        .HasColumnType("TEXT");
-
                     b.Property<bool>("KeepControllerClockCorrect")
                         .HasColumnType("INTEGER");
 
+                    b.Property<double?>("Latitude")
+                        .HasColumnType("REAL");
+
+                    b.Property<double?>("Longitude")
+                        .HasColumnType("REAL");
+
                     b.Property<int>("MaxRunMinutes")
                         .HasColumnType("INTEGER");
+
+                    b.Property<string>("OpenWeatherKey")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PlaceName")
+                        .HasColumnType("TEXT");
 
                     b.Property<string>("TimeZone")
                         .IsRequired()
@@ -54,6 +63,25 @@ namespace IrrigationCaddy.Infrastructure.Migrations
                     b.ToTable("Settings");
                 });
 
+            modelBuilder.Entity("IrrigationCaddy.Domain.QuickStart", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Zones")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("QuickStarts");
+                });
+
             modelBuilder.Entity("IrrigationCaddy.Domain.User", b =>
                 {
                     b.Property<Guid>("Id")
@@ -62,6 +90,14 @@ namespace IrrigationCaddy.Infrastructure.Migrations
 
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("TEXT");
+
+                    b.PrimitiveCollection<string>("Dashboard")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -78,7 +114,7 @@ namespace IrrigationCaddy.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Name")
+                    b.HasIndex("Email")
                         .IsUnique();
 
                     b.ToTable("Users");
@@ -136,7 +172,17 @@ namespace IrrigationCaddy.Infrastructure.Migrations
                     b.Property<bool>("InUse")
                         .HasColumnType("INTEGER");
 
+                    b.Property<double?>("LitresPerMinute")
+                        .HasColumnType("REAL");
+
+                    b.Property<double?>("MillimetresPerHour")
+                        .HasColumnType("REAL");
+
                     b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Type")
                         .IsRequired()
                         .HasColumnType("TEXT");
 

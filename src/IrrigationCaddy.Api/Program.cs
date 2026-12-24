@@ -4,6 +4,7 @@ using IrrigationCaddy.Api;
 using IrrigationCaddy.Application;
 using IrrigationCaddy.Application.Controllers;
 using IrrigationCaddy.Application.Watering;
+using IrrigationCaddy.Application.Weather;
 using IrrigationCaddy.Controllers.IrrigationCaddy;
 using IrrigationCaddy.Controllers.Simulator;
 using IrrigationCaddy.Infrastructure;
@@ -32,11 +33,14 @@ services.AddDataProtection().SetApplicationName("IrrigationCaddy")
     .PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(dataFolder, "keys")));
 
 services.AddSingleton(TimeProvider.System);
-services.AddSingleton<IControllerConnector, IrrigationCaddyConnector>();
-services.AddSingleton<IControllerConnector, SimulatorConnector>();
+// For developers without the hardware: "Simulator": true, or the environment variable Simulator=true.
+if (builder.Configuration.GetValue("Simulator", false)) services.AddSingleton<IControllerFactory, SimulatorFactory>();
+else services.AddSingleton<IControllerFactory, IrrigationCaddyFactory>();
 services.AddSingleton<ISnapshotPublisher, HubPublisher>();
 services.AddSingleton<WateringService>();
 services.AddHostedService<ControllerMonitor>();
+services.AddSingleton<WeatherService>();
+services.AddHostedService<WeatherMonitor>();
 services.AddScoped<AccountService>();
 
 services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(o =>

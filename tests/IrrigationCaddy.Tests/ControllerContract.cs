@@ -4,7 +4,7 @@ using Xunit;
 
 namespace IrrigationCaddy.Tests;
 
-/// <summary>What the app relies on from any controller. Add a subclass for each new adapter.</summary>
+/// <summary>What the app relies on from the real controller and from the simulator alike.</summary>
 public abstract class ControllerContract
 {
     protected SkippingTime Time { get; } = new();

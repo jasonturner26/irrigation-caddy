@@ -3,13 +3,11 @@ using IrrigationCaddy.Application.Watering;
 
 namespace IrrigationCaddy.Controllers.IrrigationCaddy;
 
-public sealed class IrrigationCaddyConnector(TimeProvider time) : IControllerConnector
+public sealed class IrrigationCaddyFactory(TimeProvider time) : IControllerFactory
 {
-    public string Type => "irrigation-caddy";
-    public string DisplayName => "Irrigation Caddy";
-    public bool NeedsAddress => true;
+    public bool IsSimulator => false;
 
-    public IIrrigationController Connect(string? address)
+    public IIrrigationController Connect(string address)
     {
         var handler = new SocketsHttpHandler
         {

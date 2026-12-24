@@ -1,5 +1,6 @@
 using IrrigationCaddy.Application.Controllers;
 using IrrigationCaddy.Application.Watering;
+using IrrigationCaddy.Application.Weather;
 using Microsoft.AspNetCore.Diagnostics;
 
 namespace IrrigationCaddy.Api;
@@ -13,7 +14,7 @@ internal sealed class FriendlyErrors : IExceptionHandler
         {
             InvalidInputException => StatusCodes.Status400BadRequest,
             WateringException => StatusCodes.Status409Conflict,
-            ControllerException => StatusCodes.Status502BadGateway,
+            ControllerException or WeatherException => StatusCodes.Status502BadGateway,
             _ => null,
         };
         if (status is null) return false;

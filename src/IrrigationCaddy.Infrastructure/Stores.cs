@@ -60,4 +60,21 @@ internal sealed class RunStore(AppDbContext db) : IRunStore
         if (beforeUtc is { } before) runs = runs.Where(r => r.StartedAtUtc < before);
         return await runs.OrderByDescending(r => r.StartedAtUtc).Take(take).ToListAsync(ct);
     }
+
+    public async Task<IReadOnlyList<WateringRun>> GetSinceAsync(DateTime fromUtc, CancellationToken ct = default) =>
+        await db.Runs.AsNoTracking().Where(r => r.StartedAtUtc >= fromUtc).OrderBy(r => r.StartedAtUtc).ToListAsync(ct);
+}
+
+internal sealed class QuickStartStore(AppDbContext db) : IQuickStartStore
+{
+    public async Task<IReadOnlyList<QuickStart>> GetAllAsync(CancellationToken ct = default) =>
+        await db.QuickStarts.AsNoTracking().OrderBy(q => q.Name).ToListAsync(ct);
+
+    public async Task AddAsync(QuickStart quickStart, CancellationToken ct = default)
+    {
+        db.QuickStarts.Add(quickStart);
+        await db.SaveChangesAsync(ct);
+    }
+
+    public Task RemoveAsync(Guid id, CancellationToken ct = default) => db.QuickStarts.Where(q => q.Id == id).ExecuteDeleteAsync(ct);
 }

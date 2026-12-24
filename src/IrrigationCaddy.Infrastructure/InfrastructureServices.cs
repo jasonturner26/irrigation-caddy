@@ -1,4 +1,7 @@
+using System.Net;
 using IrrigationCaddy.Application;
+using IrrigationCaddy.Application.Weather;
+using IrrigationCaddy.Infrastructure.Weather;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -6,9 +9,32 @@ namespace IrrigationCaddy.Infrastructure;
 
 public static class InfrastructureServices
 {
-    public static IServiceCollection AddInfrastructure(this IServiceCollection services, string databasePath) => services
-        .AddDbContext<AppDbContext>(o => o.UseSqlite($"Data Source={databasePath}"))
-        .AddScoped<ISettingsStore, SettingsStore>()
-        .AddScoped<IZoneStore, ZoneStore>()
-        .AddScoped<IRunStore, RunStore>();
+    public static IServiceCollection AddInfrastructure(this IServiceCollection services, string databasePath)
+    {
+        services
+            .AddDbContext<AppDbContext>(o => o.UseSqlite($"Data Source={databasePath}"))
+            .AddScoped<ISettingsStore, SettingsStore>()
+            .AddScoped<IZoneStore, ZoneStore>()
+            .AddScoped<IRunStore, RunStore>()
+            .AddScoped<IQuickStartStore, QuickStartStore>();
+
+        // One client for the life of the app; its connections are renewed so that address changes are noticed.
+        services.AddSingleton(_ =>
+        {
+            var http = new HttpClient(new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(10), AutomaticDecompression = DecompressionMethods.All })
+            {
+                Timeout = TimeSpan.FromSeconds(20),
+            };
+            http.DefaultRequestHeaders.UserAgent.ParseAdd("irrigation-caddy (self-hosted garden watering)");
+            return new WebReader(http);
+        });
+        services.AddSingleton<OpenMeteo>().AddSingleton<OpenWeather>()
+            .AddSingleton<IWeatherSource>(p => p.GetRequiredService<OpenMeteo>())
+            .AddSingleton<IWeatherSource>(p => p.GetRequiredService<OpenWeather>())
+            .AddSingleton<IPlaceFinder>(p => p.GetRequiredService<OpenMeteo>())
+            .AddSingleton<IWeatherKeyChecker>(p => p.GetRequiredService<OpenWeather>())
+            .AddSingleton<IWarningSource, CanadianWarnings>()
+            .AddSingleton<IWarningSource, AmericanWarnings>();
+        return services;
+    }
 }

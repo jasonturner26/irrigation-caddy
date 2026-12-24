@@ -10,7 +10,7 @@ namespace IrrigationCaddy.Controllers.IrrigationCaddy;
 /// Controls an Irrigation Caddy over its web interface. See docs/irrigation-caddy-protocol.md, above all for
 /// the ways in which the controller says "done" to commands that it then ignores or carries out much later.
 /// </summary>
-public sealed class IrrigationCaddyController(HttpClient http, TimeProvider time) : IIrrigationController, IStoresPrograms, IHasClock
+public sealed class IrrigationCaddyController(HttpClient http, TimeProvider time) : IIrrigationController, IStoresPrograms, IHasClock, IHasOptions
 {
     private const int ManualProgram = 4;
     private static readonly TimeSpan Settle = TimeSpan.FromMilliseconds(700);
@@ -199,6 +199,30 @@ public sealed class IrrigationCaddyController(HttpClient http, TimeProvider time
         await Task.Delay(Settle, time, ct);
         if (!(await GetProgramAsync(program.Number, ct)).SameAs(program))
             throw new ControllerException(ControllerProblem.DidNotObey, "The controller didn't save the program correctly.");
+    }
+
+    // ---- Options
+
+    public async Task<ControllerOptions> GetOptionsAsync(CancellationToken ct = default) => (await ReadOptionsAsync(ct)).Options;
+
+    private Task<(ControllerOptions Options, int LongestRun)> ReadOptionsAsync(CancellationToken ct) => ReadAsync("js/settingsVarsDyn.js", text =>
+    {
+        var values = ScriptVariables.Parse(text);
+        return (new ControllerOptions(values.Int("useMaster") == 1, values.Int("useSensor1") == 1, values.Int("isSensor1Open") == 1), values.Int("maxZRunTime"));
+    }, ct);
+
+    public async Task SetOptionsAsync(ControllerOptions options, CancellationToken ct = default)
+    {
+        // The form holds one setting that the app doesn't change, so it is sent back as it was.
+        var before = await ReadOptionsAsync(ct);
+        List<KeyValuePair<string, string>> form = [new("maxZRunTime", Text(before.LongestRun))];
+        if (options.MasterValve) form.Add(new("useMaster", "1"));
+        if (options.RainSensor) form.Add(new("useSensor1", "1"));
+        if (options.RainSensorNormallyOpen) form.Add(new("isS1Open", "1"));
+        await PostAsync("saveOSettings.htm", form, ct);
+        await Task.Delay(Settle, time, ct);
+        if (await GetOptionsAsync(ct) != options)
+            throw new ControllerException(ControllerProblem.DidNotObey, "The controller didn't save its settings correctly.");
     }
 
     // ---- Clock

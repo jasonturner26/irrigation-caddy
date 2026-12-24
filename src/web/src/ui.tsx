@@ -1,5 +1,5 @@
-import { Loader2, Minus, Plus } from 'lucide-react'
-import { useId, type ComponentProps, type ReactNode } from 'react'
+import { ChevronDown, Loader2, Minus, Plus } from 'lucide-react'
+import { useId, useState, type ComponentProps, type ReactNode } from 'react'
 
 const buttonStyles = {
   main: 'bg-brand-600 text-white hover:bg-brand-700',
@@ -25,14 +25,35 @@ export function Button({ kind = 'plain', busy, icon, className = '', children, .
   )
 }
 
-export const Card = ({ title, children, className = '' }: { title?: string; children: ReactNode; className?: string }) => (
+export const Card = ({ title, action, children, className = '' }: { title?: string; action?: ReactNode; children: ReactNode; className?: string }) => (
   <section className={`rounded-2xl border border-line bg-card p-4 sm:p-5 ${className}`}>
-    {title && <h2 className="mb-3 text-lg font-semibold">{title}</h2>}
+    {title && (
+      <div className="mb-3 flex items-start justify-between gap-3">
+        <h2 className="text-lg font-semibold">{title}</h2>
+        {action}
+      </div>
+    )}
     {children}
   </section>
 )
 
-const inputStyle = 'min-h-11 w-full rounded-xl border border-line bg-page px-3 text-base'
+/** A card that stays folded until it is needed. */
+export const Fold = ({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) => (
+  <details className="group rounded-2xl border border-line bg-card">
+    <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 sm:px-5 [&::-webkit-details-marker]:hidden">
+      <span>
+        <span className="block text-lg font-semibold">{title}</span>
+        {hint && <span className="block text-sm break-words text-soft">{hint}</span>}
+      </span>
+      <ChevronDown className="size-5 shrink-0 text-soft transition-transform group-open:rotate-180" aria-hidden />
+    </summary>
+    <div className="px-4 pt-1 pb-4 sm:px-5 sm:pb-5">{children}</div>
+  </details>
+)
+
+export const Saved = ({ when }: { when: boolean }) => (when ? <span role="status" className="text-soft">Saved</span> : null)
+
+export const inputStyle = 'min-h-11 w-full rounded-xl border border-line bg-page px-3 text-base'
 
 export function Field({ label, hint, ...rest }: ComponentProps<'input'> & { label: string; hint?: string }) {
   const id = useId()
@@ -59,6 +80,25 @@ export function Select({ label, options, onPick, value }: {
         {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
       </select>
     </div>
+  )
+}
+
+/** A number that may be left empty. */
+export function Amount({ label, unit, value, onChange }: { label: string; unit: string; value: number | null; onChange: (value: number | null) => void }) {
+  const [text, setText] = useState(value === null ? '' : String(value))
+  return (
+    <Field
+      label={`${label} (${unit})`}
+      inputMode="decimal"
+      pattern="[0-9]*[.,]?[0-9]*"
+      title="A number, or nothing"
+      value={text}
+      onChange={(e) => {
+        setText(e.target.value)
+        const number = parseFloat(e.target.value.replace(',', '.'))
+        onChange(number > 0 ? number : null)
+      }}
+    />
   )
 }
 

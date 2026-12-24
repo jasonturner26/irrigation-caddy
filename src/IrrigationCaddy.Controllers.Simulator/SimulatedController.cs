@@ -7,7 +7,7 @@ namespace IrrigationCaddy.Controllers.Simulator;
 /// A pretend controller for trying the app and for development. It stores programs but doesn't run them on
 /// their schedule.
 /// </summary>
-public sealed class SimulatedController(TimeProvider time) : IIrrigationController, IStoresPrograms
+public sealed class SimulatedController(TimeProvider time) : IIrrigationController, IStoresPrograms, IHasOptions
 {
     private const int Zones = 8;
     private static readonly string[] Names = ["Front lawn", "Back lawn", "Side strip", "Roses", "Vegetables", "Hedge", "Trees", "Pots"];
@@ -19,6 +19,7 @@ public sealed class SimulatedController(TimeProvider time) : IIrrigationControll
         Number = n, Enabled = false, Days = [], StartTimes = [new TimeOnly(6, 0)], ZoneMinutes = new int[Zones],
     })];
     private bool _enabled = true;
+    private ControllerOptions _options = new(MasterValve: true, RainSensor: false, RainSensorNormallyOpen: false);
 
     public int ProgramCount => _programs.Length;
 
@@ -88,6 +89,14 @@ public sealed class SimulatedController(TimeProvider time) : IIrrigationControll
         return Task.CompletedTask;
     }
 
+    public Task<ControllerOptions> GetOptionsAsync(CancellationToken ct = default) => Task.FromResult(_options);
+
+    public Task SetOptionsAsync(ControllerOptions options, CancellationToken ct = default)
+    {
+        _options = options;
+        return Task.CompletedTask;
+    }
+
     private void Queue(IEnumerable<ZoneRun> zones)
     {
         var runs = zones.ToList();
@@ -109,13 +118,11 @@ public sealed class SimulatedController(TimeProvider time) : IIrrigationControll
     public void Dispose() { }
 }
 
-public sealed class SimulatorConnector(TimeProvider time) : IControllerConnector
+public sealed class SimulatorFactory(TimeProvider time) : IControllerFactory
 {
     // Kept for the life of the app, like a real controller, so reconnecting doesn't reset it.
     private readonly SimulatedController _controller = new(time);
 
-    public string Type => "simulator";
-    public string DisplayName => "Simulator (no hardware)";
-    public bool NeedsAddress => false;
-    public IIrrigationController Connect(string? address) => _controller;
+    public bool IsSimulator => true;
+    public IIrrigationController Connect(string address) => _controller;
 }
