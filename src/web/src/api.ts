@@ -2,8 +2,9 @@ export type Day = 'Sunday' | 'Monday' | 'Tuesday' | 'Wednesday' | 'Thursday' | '
 
 export interface Session {
   needsFirstUser: boolean
-  user: string | null
+  user: User | null
   needsController: boolean | null
+  simulator: boolean
   version: string | null
 }
 
@@ -14,16 +15,24 @@ export interface Settings {
   maxRunMinutes: number
   winterMode: boolean
   keepControllerClockCorrect: boolean
-  controllerType: string | null
   controllerAddress: string | null
+  latitude: number | null
+  longitude: number | null
+  placeName: string | null
+  hasOpenWeatherKey: boolean
 }
 
 export interface Zone {
   number: number
   name: string
+  type: ZoneType
   inUse: boolean
   defaultMinutes: number
+  litresPerMinute: number | null
+  millimetresPerHour: number | null
 }
+
+export type ZoneType = 'Spray' | 'Rotor' | 'Drip' | 'Other'
 
 export interface ZoneRun {
   zone: number
@@ -41,7 +50,86 @@ export interface Snapshot {
   connection: 'NotSetUp' | 'Connecting' | 'Connected' | 'Lost'
   connectionProblem: string | null
   status: { enabled: boolean; rainSensorWet: boolean; active: ActiveZone | null; waiting: ZoneRun[] } | null
+  sequence: Sequence | null
   winterMode: boolean
+  health: {
+    lastContactUtc: string | null
+    options: ControllerOptions | null
+    clockErrorSeconds: number | null
+    checkedAtUtc: string | null
+  }
+}
+
+/** Zones that the app waters one after another. */
+export interface Sequence {
+  steps: ZoneRun[]
+  /** The zone being watered or, during a rest, the one coming next. */
+  index: number
+  state: 'Watering' | 'Resting' | 'Paused'
+  restSeconds: number
+  secondsLeft: number
+  startedBy: string | null
+  programName: string | null
+}
+
+export interface ControllerOptions {
+  masterValve: boolean
+  rainSensor: boolean
+  rainSensorNormallyOpen: boolean
+}
+
+export interface QuickStart {
+  id: string
+  name: string
+  zones: ZoneRun[]
+}
+
+export interface Place {
+  name: string
+  region: string | null
+  country: string | null
+  latitude: number
+  longitude: number
+  timeZone: string | null
+}
+
+export interface WeatherHour {
+  startUtc: string
+  hours: number
+  temperature: number
+  rain: number
+  rainChance: number | null
+  wind: number
+  gust: number | null
+  code: number
+}
+
+export interface WeatherDay {
+  date: string
+  low: number
+  high: number
+  rain: number
+  rainChance: number | null
+  wind: number
+  gust: number | null
+  code: number
+}
+
+export interface Weather {
+  hasLocation: boolean
+  placeName: string | null
+  problem: string | null
+  warnings: { title: string; text: string | null; area: string | null; endsUtc: string | null; source: string }[]
+  source: string | null
+  fetchedAtUtc: string | null
+  current: { temperature: number; humidity: number | null; rain: number; wind: number; gust: number | null; windDirection: number | null; code: number } | null
+  hours: WeatherHour[] | null
+  days: WeatherDay[] | null
+}
+
+export interface DayWatering {
+  date: string
+  zones: { zone: number; minutes: number }[]
 }
 
 export interface Program {
@@ -66,12 +154,6 @@ export interface Run {
   outcome: 'Running' | 'Completed' | 'Stopped' | 'Unknown'
 }
 
-export interface ControllerKind {
-  type: string
-  displayName: string
-  needsAddress: boolean
-}
-
 export interface ControllerInfo {
   model: string
   firmware: string | null
@@ -80,6 +162,7 @@ export interface ControllerInfo {
 
 export interface User {
   id: string
+  email: string
   name: string
 }
 

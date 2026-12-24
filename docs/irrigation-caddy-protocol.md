@@ -32,7 +32,11 @@ All are `POST` with form fields.
 | `/stopSprinklers.htm` | `stop=active` | Ends the current zone |
 | `/stopSprinklers.htm` | `stop=off` | Switches the controller off |
 | `/runSprinklers.htm` | `run=run` | Switches it on |
+| `/saveOSettings.htm` | `useMaster=1`, `useSensor1=1`, `isS1Open=1`, `maxZRunTime` | Saves the master valve, rain sensor and longest-run settings |
 | `/setClock.htm` | `day`, `date`, `month`, `year`, `hr`, `min`, `sec` | Sets the clock |
+
+Send every field of `/saveOSettings.htm` each time: a tick box that is left out is switched off. With `useMaster` on, output 10
+opens together with every zone. Read these back from `settingsVarsDyn.js`, where `isS1Open` is called `isSensor1Open`.
 
 Program fields: `allowRun` (`yes` or `no`), `day_Mon=1` and so on for each weekday, `evenodd` (`0` odd dates, `1` even
 dates, left out for neither), `everyNDays` (`0` for none), and for start times 0 to 4 `startTimeN` (`06:30 am`), `stHrN`,

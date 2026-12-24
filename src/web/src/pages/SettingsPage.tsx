@@ -2,37 +2,65 @@ import { useQuery } from '@tanstack/react-query'
 import { Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { api, type Settings, type User } from '../api'
-import { queryClient, refresh, useAction, useLive, useSession, useSettings, useZones } from '../data'
-import { Button, Card, ErrorNote, Field, Loading, Switch } from '../ui'
+import { refresh, useAction, useLive, useSession, useSettings, useZones } from '../data'
+import { Button, Card, ErrorNote, Field, Fold, Loading, Saved, Switch } from '../ui'
+import { AccountFields, PasswordField } from './AccountFields'
 import { ControllerForm } from './ControllerForm'
+import { ControllerOptionsForm } from './ControllerOptionsForm'
+import { LocationForm } from './LocationForm'
 import { PreferenceFields } from './PreferenceFields'
+import { WeatherKeyForm } from './WeatherKeyForm'
 import { ZonesForm } from './ZonesForm'
 
 export function SettingsPage() {
   const settings = useSettings()
   const zones = useZones()
   const session = useSession()
-  const { busy, error, run } = useAction()
-  const problem = settings.error ?? zones.error
-  if (!settings.data || !zones.data) return problem ? <ErrorNote>{problem.message}</ErrorNote> : <Loading />
+  const problem = settings.error ?? zones.error ?? session.error
+  if (!settings.data || !zones.data || !session.data?.user) return problem ? <ErrorNote>{problem.message}</ErrorNote> : <Loading />
+  const s = settings.data
+  const user = session.data.user
   return (
     <>
       <h1 className="text-2xl font-semibold">Settings</h1>
+      {!user.email.includes('@') && (
+        <p role="status" className="rounded-xl bg-tint px-4 py-3">You still sign in with the name {user.email}. Add your email under Your account.</p>
+      )}
       <Winter />
-      <Card title="Zones"><ZonesForm key={`${settings.data.controllerType} ${settings.data.controllerAddress} ${zones.data.length}`} zones={zones.data} max={settings.data.maxRunMinutes} label="Save zones" /></Card>
-      <Card title="General"><General settings={settings.data} /></Card>
-      <Card title="Controller">
-        <ControllerForm type={settings.data.controllerType} address={settings.data.controllerAddress}
-          onDone={() => refresh('settings', 'zones', 'programs', 'live')} />
-      </Card>
-      <Card title="People"><People /></Card>
-      <Card title="Your password"><Password /></Card>
-      <ErrorNote>{error}</ErrorNote>
-      <Button className="w-full" busy={busy !== null} onClick={() => run('out', async () => { await api.delete('/session'); await queryClient.resetQueries() })}>
-        Sign out {session.data?.user}
-      </Button>
-      <p className="text-center text-sm text-soft">Version {session.data?.version}</p>
+      <Fold title="Zones" hint="Names, types, usual times and water rates">
+        <ZonesForm key={`${s.controllerAddress} ${s.units} ${zones.data.length}`} zones={zones.data} settings={s} rates label="Save zones" />
+      </Fold>
+      <Fold title="Place" hint={s.placeName ?? (s.latitude === null ? 'Not set, so there is no weather yet' : `${s.latitude}, ${s.longitude}`)}>
+        <LocationForm key={`${s.latitude} ${s.longitude}`} settings={s} />
+      </Fold>
+      <Fold title="Second weather source" hint={s.hasOpenWeatherKey ? 'OpenWeather' : 'None, and none is needed'}><WeatherKeyForm hasKey={s.hasOpenWeatherKey} /></Fold>
+      <Fold title="Units, time and limits"><General settings={s} /></Fold>
+      <Fold title="Master valve and rain sensor"><ControllerOptionsForm /></Fold>
+      <Fold title="Controller" hint={s.controllerAddress ?? undefined}>
+        <ControllerForm address={s.controllerAddress} onDone={() => refresh('settings', 'zones', 'programs', 'live')} />
+      </Fold>
+      <Fold title="People" hint="Everyone here can change everything"><People self={user} /></Fold>
+      <Fold title="Your account" hint={user.email}>
+        <div className="space-y-8"><YourAccount user={user} /><Password /></div>
+      </Fold>
+      <p className="text-center text-sm text-soft">Version {session.data.version}</p>
     </>
+  )
+}
+
+function YourAccount({ user }: { user: User }) {
+  const [account, setAccount] = useState({ email: user.email, name: user.name })
+  const [saved, setSaved] = useState(false)
+  const { busy, error, run } = useAction()
+  return (
+    <form className="space-y-4" onSubmit={async (e) => {
+      e.preventDefault()
+      setSaved(await run('save', async () => { await api.put('/profile', account); await refresh('session', 'users') }))
+    }}>
+      <AccountFields value={account} onChange={(change) => { setSaved(false); setAccount((a) => ({ ...a, ...change })) }} />
+      <ErrorNote>{error}</ErrorNote>
+      <div className="flex items-center gap-3"><Button type="submit" kind="main" busy={busy !== null}>Save</Button><Saved when={saved} /></div>
+    </form>
   )
 }
 
@@ -68,24 +96,23 @@ function General({ settings }: { settings: Settings }) {
       <ErrorNote>{error}</ErrorNote>
       <div className="flex items-center gap-3">
         <Button type="submit" kind="main" busy={busy !== null} className="flex-1 sm:flex-none">Save</Button>
-        {saved && <span role="status" className="text-soft">Saved</span>}
+        <Saved when={saved} />
       </div>
     </form>
   )
 }
 
-function People() {
-  const session = useSession()
+function People({ self }: { self: User }) {
   const users = useQuery({ queryKey: ['users'], queryFn: () => api.get<User[]>('/users') })
-  const [name, setName] = useState('')
+  const [account, setAccount] = useState({ email: '', name: '' })
   const [password, setPassword] = useState('')
   const [removing, setRemoving] = useState<string | null>(null)
   const { busy, error, run } = useAction()
   if (!users.data) return <Loading />
   const add = () =>
     run('add', async () => {
-      await api.post('/users', { name, password })
-      setName('')
+      await api.post('/users', { ...account, password })
+      setAccount({ email: '', name: '' })
       setPassword('')
       await refresh('users')
     })
@@ -94,8 +121,8 @@ function People() {
       <ul className="divide-y divide-line">
         {users.data.map((user) => (
           <li key={user.id} className="flex min-h-13 items-center justify-between gap-3">
-            <span className="break-all">{user.name}{user.name === session.data?.user && <span className="text-soft"> (you)</span>}</span>
-            {user.name !== session.data?.user && (removing === user.id ? (
+            <span className="min-w-0 py-2"><span className="block break-words">{user.name}{user.id === self.id && <span className="text-soft"> (you)</span>}</span><span className="block text-sm break-all text-soft">{user.email}</span></span>
+            {user.id !== self.id && (removing === user.id ? (
               <span className="flex gap-2">
                 <Button kind="stop" busy={busy === user.id} onClick={() => run(user.id, async () => { await api.delete(`/users/${user.id}`); await refresh('users') })}>Remove</Button>
                 <Button onClick={() => setRemoving(null)}>Keep</Button>
@@ -109,8 +136,9 @@ function People() {
         ))}
       </ul>
       <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); void add() }}>
-        <Field label="New person's name" value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" autoCapitalize="none" required />
-        <Field label="Their password" hint="At least 10 characters." type="password" minLength={10} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" required />
+        <h3 className="font-medium">Add someone</h3>
+        <AccountFields own={false} value={account} onChange={(change) => setAccount((a) => ({ ...a, ...change }))} />
+        <PasswordField label="Their password" value={password} onChange={setPassword} />
         <ErrorNote>{error}</ErrorNote>
         <Button type="submit" busy={busy === 'add'}>Add person</Button>
       </form>

@@ -116,6 +116,15 @@ public sealed class IrrigationCaddyTests : ControllerContract
     }
 
     [Fact]
+    public async Task Changes_one_option_and_leaves_the_rest()
+    {
+        await Controller.SetOptionsAsync(new ControllerOptions(MasterValve: false, RainSensor: true, RainSensorNormallyOpen: true), Ct);
+        Assert.Equal((false, true, true, 60), (_device.MasterValve, _device.SensorInUse, _device.SensorOpen, _device.LongestRun));
+        await Controller.SetOptionsAsync(new ControllerOptions(MasterValve: true, RainSensor: false, RainSensorNormallyOpen: true), Ct);
+        Assert.Equal((true, false, true, 60), (_device.MasterValve, _device.SensorInUse, _device.SensorOpen, _device.LongestRun));
+    }
+
+    [Fact]
     public async Task Sets_the_clock()
     {
         _device.ClockError = TimeSpan.FromDays(-51);
@@ -129,12 +138,12 @@ public sealed class IrrigationCaddyTests : ControllerContract
     [InlineData(" http://caddy:8080/index.htm ", "http://caddy:8080/")]
     [InlineData("https://caddy.example", "https://caddy.example/")]
     public void Understands_addresses(string typed, string expected) =>
-        Assert.Equal(expected, IrrigationCaddyConnector.ParseAddress(typed).ToString());
+        Assert.Equal(expected, IrrigationCaddyFactory.ParseAddress(typed).ToString());
 
     [Theory]
     [InlineData("")]
     [InlineData("file:///etc/passwd")]
     [InlineData("http://user:secret@caddy")]
     public void Rejects_other_addresses(string typed) =>
-        Assert.Throws<WateringException>(() => IrrigationCaddyConnector.ParseAddress(typed));
+        Assert.Throws<WateringException>(() => IrrigationCaddyFactory.ParseAddress(typed));
 }

@@ -1,7 +1,9 @@
 import { HubConnectionBuilder, LogLevel } from '@microsoft/signalr'
 import { QueryClient, useQuery } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ApiError, api, type Program, type Session, type Settings, type Snapshot, type Zone } from './api'
+import {
+  ApiError, api, type DayWatering, type Program, type QuickStart, type Session, type Settings, type Snapshot, type Weather, type Zone,
+} from './api'
 
 export const queryClient: QueryClient = new QueryClient({
   defaultOptions: {
@@ -28,13 +30,26 @@ export const useZones = () => useQuery({ queryKey: ['zones'], queryFn: () => api
 export const usePrograms = () =>
   useQuery({ queryKey: ['programs'], queryFn: () => api.get<{ programs: Program[] | null }>('/programs') })
 
-/** A snapshot, with the end of the current zone on this device's own clock. */
+export const useWeather = () => useQuery({ queryKey: ['weather'], queryFn: () => api.get<Weather>('/weather'), refetchInterval: 5 * 60_000 })
+export const useQuickStarts = () => useQuery({ queryKey: ['quick-starts'], queryFn: () => api.get<QuickStart[]>('/quick-starts') })
+export const useDashboard = () =>
+  useQuery({ queryKey: ['dashboard'], queryFn: () => api.get<{ widgets: string[] | null }>('/dashboard') })
+export const useDays = (days: number) =>
+  useQuery({ queryKey: ['history', 'days', days], queryFn: () => api.get<DayWatering[]>(`/statistics/days?days=${days}`) })
+
+/** A snapshot, with the end of the current zone or rest on this device's own clock. */
 export type Live = Snapshot & { endsAt: number | null }
 
 const toLive = (snapshot: Snapshot): Live => ({
   ...snapshot,
-  endsAt: snapshot.status?.active ? Date.now() + snapshot.status.active.secondsLeft * 1000 : null,
+  endsAt: countsDown(snapshot) === null ? null : Date.now() + countsDown(snapshot)! * 1000,
 })
+
+function countsDown({ status, sequence }: Snapshot) {
+  if (sequence?.state === 'Paused') return null
+  if (sequence?.state === 'Resting') return sequence.secondsLeft
+  return status?.active?.secondsLeft ?? null
+}
 
 const loadLive = async () => toLive(await api.get<Snapshot>('/status'))
 
@@ -75,7 +90,7 @@ export function useLiveFeed() {
 }
 
 export const secondsLeft = (live: Live, now: number) =>
-  Math.min(live.status?.active?.plannedSeconds ?? 0, Math.max(0, ((live.endsAt ?? now) - now) / 1000))
+  live.sequence?.state === 'Paused' ? live.sequence.secondsLeft : Math.max(0, ((live.endsAt ?? now) - now) / 1000)
 
 /** The time, updated every half second while `running`. */
 export function useNow(running: boolean) {

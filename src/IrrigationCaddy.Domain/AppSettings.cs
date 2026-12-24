@@ -14,6 +14,10 @@ public sealed class AppSettings
     /// <summary>Keeps the controller switched off and refuses every start.</summary>
     public bool WinterMode { get; set; }
     public bool KeepControllerClockCorrect { get; set; } = true;
-    public string? ControllerType { get; set; }
     public string? ControllerAddress { get; set; }
+    public double? Latitude { get; set; }
+    public double? Longitude { get; set; }
+    public string? PlaceName { get; set; }
+    /// <summary>Optional. Weather works without it.</summary>
+    public string? OpenWeatherKey { get; set; }
 }

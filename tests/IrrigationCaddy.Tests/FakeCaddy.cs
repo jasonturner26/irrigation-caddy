@@ -36,6 +36,9 @@ public sealed class FakeCaddy(TimeProvider time) : HttpMessageHandler
     public bool Enabled { get; set; } = true;
     public bool SensorInUse { get; set; }
     public bool SensorWet { get; set; } = true;
+    public bool SensorOpen { get; set; }
+    public bool MasterValve { get; set; } = true;
+    public int LongestRun { get; private set; } = 60;
     public bool Down { get; set; }
     /// <summary>Answers "done" to manual runs and does nothing.</summary>
     public bool IgnoresManualRuns { get; set; }
@@ -52,6 +55,9 @@ public sealed class FakeCaddy(TimeProvider time) : HttpMessageHandler
         lock (_gate) _runs[number] = new Run(number, [.. zones], time.GetUtcNow());
     }
 
+    /// <summary>Someone presses stop on the controller's own page.</summary>
+    public void StopByHand() { lock (_gate) _runs.Clear(); }
+
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
     {
         if (Down) throw new HttpRequestException("No route to host");
@@ -67,11 +73,12 @@ public sealed class FakeCaddy(TimeProvider time) : HttpMessageHandler
             {
                 ("GET", "/status.json") => Answer(Status()),
                 ("GET", "/dateTime.json") => Answer(Clock()),
-                ("GET", "/js/settingsVarsDyn.js") => Answer($"var sv = {{\r\n\ticVersion : 'ICEthS1-2.0.197',\r\n\tmaxZones : 9,\r\n\tzNames : [\"Lawn\",\"  odd   na\"me \",\"\",\"\",\"\",\"\",\"\",\"\",\"\"],\r\n\tisAuth : 0\r\n\r\n}}"),
+                ("GET", "/js/settingsVarsDyn.js") => Answer($"var sv = {{\r\n\ticVersion : 'ICEthS1-2.0.197',\r\n\tmaxZones : 9,\r\n\tzNames : [\"Lawn\",\"  odd   na\"me \",\"\",\"\",\"\",\"\",\"\",\"\",\"\"],\r\n\tmaxZRunTime : {LongestRun},\r\n\tuseSensor1 : {(SensorInUse ? 1 : 0)},\r\n\tisSensor1Open : {(SensorOpen ? 1 : 0)},\r\n\tuseMaster : {(MasterValve ? 1 : 0)},\r\n\tisAuth : 0\r\n\r\n}}"),
                 ("GET", "/js/indexVarsDyn.js") => Answer(Program(int.Parse(query["program"]!))),
                 ("POST", "/program.htm") => Answer(SaveOrRun(form)),
                 ("POST", "/stopSprinklers.htm") => Answer(Stop(form["stop"])),
                 ("POST", "/runSprinklers.htm") => Answer(On()),
+                ("POST", "/saveOSettings.htm") => Answer(SaveOptions(form)),
                 ("POST", "/setClock.htm") => Answer(SetClock(form)),
                 _ => new HttpResponseMessage(HttpStatusCode.NotFound),
             };
@@ -168,6 +175,13 @@ public sealed class FakeCaddy(TimeProvider time) : HttpMessageHandler
         int V(string key) => int.Parse(f[key]);
         ClockError = new DateTime(2000 + V("year"), V("month"), V("date"), V("hr"), V("min"), V("sec")) - time.GetUtcNow().UtcDateTime;
         return "The time has been updated";
+    }
+
+    private string SaveOptions(Dictionary<string, string> f)
+    {
+        (MasterValve, SensorInUse, SensorOpen) = (f.ContainsKey("useMaster"), f.ContainsKey("useSensor1"), f.ContainsKey("isS1Open"));
+        LongestRun = int.Parse(f.GetValueOrDefault("maxZRunTime", "0"));
+        return "<html></html>";
     }
 
     private static string Bool(bool value) => value ? "true" : "false";

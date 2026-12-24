@@ -1,10 +1,14 @@
 # Irrigation Caddy
 
-A self-hosted replacement for the web interface of Irrigation Caddy sprinkler controllers. It runs in Docker,
-works on phones, and is built so that other controllers can be added.
+A self-hosted replacement for the web interface of Irrigation Caddy sprinkler controllers. It runs in Docker and
+works on phones. Everything it uses is free.
 
-> **Early version.** You can water zones, walk the yard testing each one, edit the controller's programs, see a history
-> and shut everything down for winter. Weather-aware watering (wind, rain, soil moisture) comes next.
+- **Dashboard** with widgets that each person arranges: watering now, quick starts, weather, wind, warnings and more
+- **Run now** and **Walk**, for watering any zones in any order, checking heads or blowing out pipes
+- The controller's own programs, master valve and rain sensor settings
+- History, and a winter mode that keeps everything off
+
+> **Early version.** Programs that take wind, rain and soil moisture into account come next.
 
 ## Install
 
@@ -17,10 +21,8 @@ docker compose up -d --build
 ```
 
 Open `http://<this computer>:8080`. The first visit walks you through creating your account, choosing units and a time
-zone, finding the controller and naming your zones. Do this straight away, since whoever opens the page first creates
-the first account.
-
-No controller at hand? Choose **Simulator** during setup.
+zone, finding the controller, naming your zones and setting where the garden is. Do this straight away, since whoever
+opens the page first creates the first account.
 
 To update, run `git pull` and the last command again. Everything is kept in the `irrigation-data` volume, so back that up.
 
@@ -40,7 +42,11 @@ A reverse proxy must pass WebSockets through for live updates.
 ## Good to know
 
 - Every command is checked against the controller's own status. If it didn't obey, you are told.
-- Programs live in the controller, so they run even when this app is off.
+- The app starts each zone itself and the controller times it. If the app stops, the current zone ends on time and no other
+  starts. The controller's own programs run even when this app is off.
+- Weather comes from [Open-Meteo](https://open-meteo.com), which needs no key and is free for non-commercial use. An
+  OpenWeather key is optional. Warnings come from Environment Canada and the US National Weather Service. The garden's
+  coordinates, rounded to about 100 m, are all that these services are sent.
 - **Winter mode** switches the controller off and does so again if something else turns it on.
 - The app reads zone names from the controller once, then keeps its own. That firmware damages names when saving them.
 
@@ -50,7 +56,7 @@ You need the .NET 10 SDK and Node 22.
 
 ```sh
 dotnet test
-dotnet run --project src/IrrigationCaddy.Api    # http://localhost:5080
+Simulator=true dotnet run --project src/IrrigationCaddy.Api    # http://localhost:5080, with a pretend controller
 cd src/web && npm install && npm run dev        # the web app, with live reload
 ```
 
@@ -58,13 +64,13 @@ cd src/web && npm install && npm run dev        # the web app, with live reload
 | --- | --- | --- |
 | `Domain` | Zones, programs, runs, settings | Nothing |
 | `Application` | The rules, and the interfaces that the outside fulfils | `Domain` |
-| `Controllers.*` | One adapter per kind of controller | `Application` |
-| `Infrastructure` | The SQLite database | `Application` |
+| `Controllers.IrrigationCaddy` | Everything that knows how the controller talks | `Application` |
+| `Controllers.Simulator` | The pretend controller | `Application` |
+| `Infrastructure` | The SQLite database and the weather services | `Application` |
 | `Api` | HTTP, sign-in and start-up | Everything |
 
-**To add a controller,** create a `Controllers.*` project that implements `IIrrigationController` and
-`IControllerConnector`, register it in `Program.cs`, and subclass `ControllerContract` in the tests. That runs the same
-checks every adapter must pass. How the Irrigation Caddy behaves is described in
-[docs/irrigation-caddy-protocol.md](docs/irrigation-caddy-protocol.md).
+How the Irrigation Caddy behaves is described in
+[docs/irrigation-caddy-protocol.md](docs/irrigation-caddy-protocol.md). To use the simulator in Docker, set the environment
+variable `Simulator=true`.
 
 MIT licence. Not affiliated with the maker of the Irrigation Caddy.

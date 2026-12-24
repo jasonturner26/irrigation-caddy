@@ -15,6 +15,8 @@
   --color-soft: light-dark(#51635f, #9db1ac);
   --color-accent: light-dark(#0f665a, #7ccfbd);
   --color-tint: light-dark(#e3f4ef, #16332d);
+  --color-series1: light-dark(#008573, #2f9d8a);
+  --color-series2: light-dark(#c2620e, #d9772b);
   --color-bad: light-dark(#a92a1c, #ff9c8f);
 }
 

@@ -12,8 +12,7 @@ public interface IIrrigationController : IDisposable
     Task<ControllerStatus> GetStatusAsync(CancellationToken ct = default);
 
     /// <summary>
-    /// Waters the zones one after another, replacing any manual run. A controller may choose the order; the
-    /// Irrigation Caddy always goes by zone number. Every run has a fixed length that the
+    /// Waters the zones one after another in number order, replacing any manual run. Every run has a fixed length that the
     /// controller must time by itself, so watering ends even if this app stops.
     /// </summary>
     Task StartAsync(IReadOnlyList<ZoneRun> zones, CancellationToken ct = default);
@@ -36,6 +35,17 @@ public interface IStoresPrograms
     Task SaveProgramAsync(ControllerProgram program, CancellationToken ct = default);
 }
 
+/// <summary>Implemented by controllers with wiring options that the app can read and change.</summary>
+public interface IHasOptions
+{
+    Task<ControllerOptions> GetOptionsAsync(CancellationToken ct = default);
+    Task SetOptionsAsync(ControllerOptions options, CancellationToken ct = default);
+}
+
+/// <param name="MasterValve">Opens output 10 together with every zone.</param>
+/// <param name="RainSensorNormallyOpen">How the sensor's switch rests while dry.</param>
+public sealed record ControllerOptions(bool MasterValve, bool RainSensor, bool RainSensorNormallyOpen);
+
 /// <summary>Implemented by controllers with a clock that can drift.</summary>
 public interface IHasClock
 {
@@ -43,8 +53,6 @@ public interface IHasClock
     Task<DateTime> GetClockAsync(CancellationToken ct = default);
     Task SetClockAsync(DateTime localTime, CancellationToken ct = default);
 }
-
-public sealed record ZoneRun(int Zone, int Minutes);
 
 public sealed record ControllerInfo(string Model, string? Firmware, int ZoneCount, IReadOnlyList<string?> ZoneNames);
 

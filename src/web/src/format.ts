@@ -1,5 +1,44 @@
 import type { Program, Settings } from './api'
 
+type Units = Pick<Settings, 'units'>
+
+const round = (n: number, digits: number) => Number(n.toFixed(digits))
+
+/** Everything is stored in metric. Each measure knows how to show itself, and how to read what was typed. */
+const measure = (metric: string, imperial: string, factor: number, digits: [number, number]) => ({
+  unit: (s: Units) => (s.units === 'Imperial' ? imperial : metric),
+  number: (n: number, s: Units) => (s.units === 'Imperial' ? round(n * factor, digits[1]) : round(n, digits[0])),
+  text(n: number, s: Units) {
+    return `${this.number(n, s)} ${this.unit(s)}`
+  },
+  toMetric: (n: number, s: Units) => (s.units === 'Imperial' ? n / factor : n),
+})
+
+export const rain = measure('mm', 'in', 1 / 25.4, [1, 2])
+export const rainRate = measure('mm/h', 'in/h', 1 / 25.4, [1, 2])
+export const speed = measure('km/h', 'mph', 0.621371, [0, 0])
+export const flow = measure('L/min', 'gal/min', 0.264172, [1, 2])
+
+export const temperature = (n: number, s: Units) => `${Math.round(s.units === 'Imperial' ? n * 1.8 + 32 : n) || 0}°`
+
+const points = ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest']
+export const compass = (degrees: number) => points[Math.round(degrees / 45) % 8]!
+
+/** Names a WMO weather code. */
+export function sky(code: number) {
+  if (code === 0) return 'Clear'
+  if (code <= 2) return 'Partly cloudy'
+  if (code === 3) return 'Cloudy'
+  if (code <= 48) return 'Fog'
+  if (code <= 57) return 'Drizzle'
+  if (code <= 65) return 'Rain'
+  if (code <= 67) return 'Freezing rain'
+  if (code <= 77) return 'Snow'
+  if (code <= 82) return 'Showers'
+  if (code <= 86) return 'Snow showers'
+  return 'Thunderstorm'
+}
+
 /** 65 → "1:05", 3665 → "1:01:05" */
 export function countdown(seconds: number) {
   const s = Math.max(0, Math.ceil(seconds))
@@ -48,6 +87,13 @@ export function programDays(program: Program) {
   if (!rule) return days
   return program.days.length === 7 ? rule : `${rule} that fall on ${days}`
 }
+
+/** "2026-06-01" → "Mon", in whatever the reader's language is */
+export const weekday = (day: string, style: 'short' | 'long' = 'short') =>
+  new Intl.DateTimeFormat(undefined, { weekday: style, timeZone: 'UTC' }).format(new Date(day + 'T12:00Z'))
+
+export const dayAndMonth = (day: string) =>
+  new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(day + 'T12:00Z'))
 
 /** What this device suggests, for the first-start setup. */
 export function deviceDefaults() {
