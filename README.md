@@ -1,4 +1,4 @@
-<img src="src/web/public/icon.svg" alt="" width="96">
+<img src="https://raw.githubusercontent.com/jasonturner26/irrigation-caddy/main/src/web/public/icon.svg" alt="" width="96">
 
 # Irrigation Caddy
 
