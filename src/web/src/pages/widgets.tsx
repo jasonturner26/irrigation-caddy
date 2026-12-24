@@ -6,9 +6,10 @@ import { Link } from 'react-router'
 import { api, type Settings, type Weather } from '../api'
 import { Bar, Chart, Legend } from '../charts'
 import { refresh, useAction, useLive, useProgramRuns, useQuickStarts, useReport, useRules, useSettings, useSoil, useUpcoming, useWeather, useZones } from '../data'
-import { change, compass, dayAndMonth, duration, gardenDay, money, rain, sky, speed, temperature, time, volume, weekday } from '../format'
+import { change, compass, dayAndMonth, distance, duration, gardenDay, money, rain, sky, speed, temperature, time, volume, weekday } from '../format'
 import { Button, Card, Choice, ErrorNote, Loading } from '../ui'
 import { LiveCard, isReady, nameOf } from './LiveCard'
+import { Radar } from './Radar'
 import { Meter } from './SoilPage'
 import { UpcomingList, Waiting } from './Programs'
 
@@ -18,6 +19,7 @@ export const widgets: Record<string, { name: string; about: string; Show: () => 
   quick: { name: 'Quick start', about: 'Your saved runs, and each zone with its usual time', Show: QuickStart },
   weather: { name: 'Weather', about: 'Now and the days ahead', Show: WeatherNow },
   wind: { name: 'Wind', about: 'Wind and gusts over the next day', Show: Wind },
+  radar: { name: 'Rain radar', about: 'Rain around the garden over the last two hours. Your browser gets it from RainViewer and OpenStreetMap, who then see roughly where the garden is', Show: Radar },
   warnings: { name: 'Weather warnings', about: 'Official warnings, in Canada and the United States', Show: Warnings },
   graph: { name: 'Watering graph', about: 'Minutes watered on each day', Show: Graph },
   soil: { name: 'Soil moisture', about: 'How much water each zone\'s soil still holds', Show: SoilNow },
@@ -134,7 +136,7 @@ function WithWeather({ title, children }: { title: string; children: (weather: W
 function WeatherNow() {
   return (
     <WithWeather title="Weather">
-      {({ current, days, placeName, source }, s) => (
+      {({ current, days, placeName, source, measured }, s) => (
         <>
           {current && (
             <div className="flex items-center gap-4">
@@ -159,7 +161,7 @@ function WeatherNow() {
               </li>
             ))}
           </ul>
-          <p className="mt-2 text-xs text-soft">{placeName && `${placeName}. `}From {source}.</p>
+          <p className="mt-2 text-xs text-soft">{placeName && `${placeName}. `}From {source}.{measured && ` Wind now measured ${measured.name ? `at ${measured.name}, ${distance.text(measured.kilometres!, s)} away` : 'by your own station'}.`}</p>
         </>
       )}
     </WithWeather>

@@ -36,6 +36,7 @@ public sealed class MigrationTests
         Assert.Equal((WindRule.Usual, 25), (zone.WindRule, settings.Rules.WindLimit));
         Assert.Equal((SoilType.Loam, 100), (zone.Ground.Soil, zone.Ground.NeedPercent));
         Assert.Equal(DeliverySettings.PublicNtfy, settings.Delivery.NtfyServer);
+        Assert.True(settings.Stations.UseNearby);
         Assert.Equal((null, 1883), (settings.HomeAssistant.Host, settings.HomeAssistant.Port));
     }
 }

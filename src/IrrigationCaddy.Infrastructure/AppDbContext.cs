@@ -19,6 +19,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<WateringProgram> Programs => Set<WateringProgram>();
     public DbSet<ProgramRun> ProgramRuns => Set<ProgramRun>();
     public DbSet<DailyWeather> Weather => Set<DailyWeather>();
+    public DbSet<StationHour> StationHours => Set<StationHour>();
     public DbSet<AppSettings> Settings => Set<AppSettings>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder builder)
@@ -73,6 +74,11 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             e.HasKey(w => w.Date);
             e.Property(w => w.Date).ValueGeneratedNever();
         });
+        model.Entity<StationHour>(e =>
+        {
+            e.HasKey(h => h.StartUtc);
+            e.Property(h => h.StartUtc).ValueGeneratedNever();
+        });
         // One row only.
         model.Entity<AppSettings>(e =>
         {
@@ -81,6 +87,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             AsJson(e.Property(s => s.Rules));
             AsJson(e.Property(s => s.Delivery));
             AsJson(e.Property(s => s.HomeAssistant));
+            AsJson(e.Property(s => s.Stations));
         });
     }
 

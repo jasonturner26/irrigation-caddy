@@ -37,6 +37,27 @@ public sealed class WeatherSourceTests
     }
 
     [Fact]
+    public async Task Reads_the_wind_at_the_nearest_airport()
+    {
+        var now = Time.GetUtcNow().ToUnixTimeSeconds();
+        var asked = "";
+        var stations = new AirportStations(Web(url =>
+        {
+            asked = url;
+            return $$"""
+                [{"icaoId":"AAAA","obsTime":{{now - 600}},"temp":5,"dewp":5,"wdir":250,"wspd":10,"lat":52.9,"lon":13.4,"name":"Far, XX, DE"},
+                 {"icaoId":"BBBB","obsTime":{{now - 8000}},"temp":5,"dewp":5,"wdir":250,"wspd":11,"lat":52.53,"lon":13.4,"name":"Stale, XX, DE"},
+                 {"icaoId":"CCCC","obsTime":{{now - 900}},"temp":-2.2,"dewp":-10,"wdir":"VRB","wspd":19,"wgst":24,"lat":52.6,"lon":13.4,"name":"Near Field, XX, DE"},
+                 {"icaoId":"DDDD","obsTime":{{now - 900}},"temp":1,"lat":52.52,"lon":13.41,"name":"No wind, XX, DE"}]
+                """;
+        }), Time);
+        var found = await stations.GetAsync(Somewhere, Ct);
+        Assert.Equal(("Near Field", 9, 35.2, 44.4, null, 55), (found!.Name, found.Kilometres, found.Wind, found.Gust, found.WindDirection, found.Humidity));
+        Assert.Contains("bbox=51.9,12.4,53.2,14.5&", asked);
+        Assert.Null(await new AirportStations(Web(_ => "[]"), Time).GetAsync(Somewhere, Ct));
+    }
+
+    [Fact]
     public async Task Reads_OpenWeather_in_the_same_units()
     {
         var source = new OpenWeather(Web(url => url.Contains("/weather?")

@@ -61,6 +61,14 @@ public interface IDailyWeatherStore
     Task SaveAsync(IReadOnlyList<DailyWeather> days, CancellationToken ct = default);
 }
 
+public interface IStationStore
+{
+    /// <summary>In order.</summary>
+    Task<IReadOnlyList<StationHour>> GetSinceAsync(DateTime utc, CancellationToken ct = default);
+    /// <summary>Adds the hour, or replaces what was known about it.</summary>
+    Task SaveAsync(StationHour hour, CancellationToken ct = default);
+}
+
 public interface IUserStore
 {
     Task<IReadOnlyList<User>> GetAllAsync(CancellationToken ct = default);

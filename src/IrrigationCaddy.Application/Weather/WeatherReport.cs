@@ -10,6 +10,8 @@ public sealed record WeatherReport
     public required string Source { get; init; }
     public required DateTime FetchedAtUtc { get; init; }
     public CurrentWeather? Current { get; init; }
+    /// <summary>The station that <see cref="Current"/> was measured with, or null if it is only an estimate.</summary>
+    public Measurement? Measured { get; init; }
     /// <summary>In order, from a day or two ago to several days ahead. Not every source covers the past.</summary>
     public required IReadOnlyList<WeatherHour> Hours { get; init; }
 }
