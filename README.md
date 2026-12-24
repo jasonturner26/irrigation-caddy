@@ -6,14 +6,17 @@ works on phones. Everything it uses is free.
 - **Dashboard** with widgets that each person arranges: watering now, quick starts, weather, wind, warnings and more
 - **Run now** and **Walk**, for watering any zones in any order, checking heads or blowing out pipes
 - **Programs that watch the weather.** They wait for a calm spell when it is windy, water drip zones meanwhile, and skip
-  for rain and frost. Each says why. Set the minutes yourself, or give the depth of water a zone needs per week.
+  for rain and frost. Each says why. Set the minutes yourself, give
+  the depth of water a zone needs per week, or let the soil decide.
+- **Soil moisture without a sensor**, estimated for each zone from its plants, soil, rain, sun, wind and watering
+- **Rehearsals** that note what a program would do and water nothing
 - **Alerts** on iPhone and Android with [ntfy](https://ntfy.sh), in browsers and by email
 - **Reports** by zone, day, week and month, with rain and wind beside the watering, water saved by the weather, optional
   costs, a monthly summary and files for a spreadsheet
 - Limits for wind, gusts, rain and frost, and local rules such as odd dates or no watering at midday
 - Master valve and rain sensor settings, history, and a winter mode that keeps everything off
 
-> **Early version.** Watering by soil moisture comes next.
+> **Early version.** An AI-guided setup and Home Assistant come next.
 
 ## Install
 

@@ -11,6 +11,8 @@ public enum ProgramRunState
     /// <summary>Someone or something ended it early.</summary>
     Stopped,
     Failed,
+    /// <summary>Only noted what it would have done.</summary>
+    Rehearsed,
 }
 
 /// <param name="Minutes">What the zone was to get in all.</param>

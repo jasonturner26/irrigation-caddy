@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { api, type Settings, type Zone, type ZoneType } from '../api'
 import { refresh, useAction } from '../data'
 import { flow, rainRate, speed } from '../format'
+import { GroundFields } from './GroundFields'
 import { Amount, Button, ErrorNote, Minutes, Saved, Select, ZoneBadge, inputStyle } from '../ui'
 
 const types: { value: ZoneType; label: string }[] = [
@@ -58,6 +59,12 @@ export function ZonesForm({ zones, settings, rates, label, onDone }: {
                 </select>
                 <Minutes label={`Usual time for ${zone.name}`} value={zone.defaultMinutes} max={settings.maxRunMinutes} onChange={(defaultMinutes) => change(zone.number, { defaultMinutes })} />
               </div>
+            )}
+            {zone.inUse && rates && (
+              <details className="pl-12">
+                <summary className="min-h-8 cursor-pointer text-sm font-medium text-accent">Plants and soil</summary>
+                <GroundFields zone={zone} settings={settings} onChange={(edit) => change(zone.number, { ground: { ...zone.ground, ...edit } })} />
+              </details>
             )}
             {zone.inUse && rates && (
               <details className="pl-12">

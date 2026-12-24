@@ -94,7 +94,7 @@ export function UpcomingList({ upcoming, settings }: { upcoming: Upcoming[]; set
               <div className="min-w-0 flex-1">
                 <p className={u.skipped ? 'text-soft line-through' : 'font-medium'}>{when(u.plannedAtUtc, settings)}</p>
                 <p className="text-sm break-words text-soft">
-                  {u.programName}, {u.zones.length === 1 ? nameOf(zones, u.zones[0]!.zone) : `${u.zones.length} zones`}, {duration(u.zones.reduce((sum, z) => sum + z.minutes, 0))}
+                  {u.programName}{u.zones.length > 0 && ', '}{u.zones.length === 0 ? '' : u.zones.length === 1 ? nameOf(zones, u.zones[0]!.zone) : `${u.zones.length} zones`}{u.zones.length > 0 && `, ${duration(u.zones.reduce((sum, z) => sum + z.minutes, 0))}`}
                 </p>
                 {!u.skipped && u.outlook !== 'Runs' && settings.latitude !== null && (
                   <p className="text-sm">{outlooks[u.outlook]}{u.reason && `: ${u.reason[0]!.toLowerCase()}${u.reason.slice(1)}`}</p>
@@ -131,6 +131,7 @@ function Summary({ program, zones, settings, onEdit }: { program: Program; zones
   const live = useLive().data
   const { busy, error, run } = useAction()
   const weekly = program.kind === 'WeeklyTarget'
+  const byNeed = program.kind === 'ByNeed'
   const total = program.zones.reduce((sum, z) => sum + z.minutes, 0)
   return (
     <Card>
@@ -138,8 +139,10 @@ function Summary({ program, zones, settings, onEdit }: { program: Program; zones
       <div className={`mt-2 space-y-1 ${program.enabled ? '' : 'text-soft'}`}>
         <p>{programDays(program)}, {program.startTimes.map((t) => timeOfDay(t, settings)).join(' and ')}</p>
         <p className="text-soft">
-          {program.zones.map((z) => `${nameOf(zones, z.zone)} ${weekly ? rain.text(z.weeklyMillimetres, settings) : duration(z.minutes)}`).join(', ')}
-          {weekly ? ' a week.' : `. ${duration(total)} in all.`}
+          {program.zones.map((z) => `${nameOf(zones, z.zone)}${byNeed ? '' : ' '}${byNeed ? '' : weekly ? rain.text(z.weeklyMillimetres, settings) : duration(z.minutes)}`).join(', ')}
+          {byNeed ? '. Each runs when its soil gets dry.' : weekly ? ' a week.' : `. ${duration(total)} in all.`}
+          {program.seasonal && ' Less outside summer.'}
+          {program.rehearsal && ' Rehearsal only: it notes what it would do and waters nothing.'}
           {!program.useWeather && ' Waters in any weather.'}
         </p>
       </div>
@@ -173,7 +176,7 @@ function PauseAll({ settings }: { settings: Settings }) {
   )
 }
 
-const states = { Waiting: 'Waiting', Running: 'Watering now', Done: 'Done', Skipped: 'Skipped', Stopped: 'Ended early', Failed: 'Failed' }
+const states = { Waiting: 'Waiting', Running: 'Watering now', Done: 'Done', Skipped: 'Skipped', Stopped: 'Ended early', Failed: 'Failed', Rehearsed: 'Rehearsed' }
 
 const Log = ({ runs, zones, settings }: { runs: ProgramRun[]; zones: Zone[]; settings: Settings }) => (
   <ul className="divide-y divide-line">

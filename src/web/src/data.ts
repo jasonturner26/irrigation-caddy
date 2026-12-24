@@ -2,7 +2,7 @@ import { HubConnectionBuilder, LogLevel } from '@microsoft/signalr'
 import { QueryClient, keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
-  ApiError, api, type Alerts, type Program, type ProgramRun, type QuickStart, type Report, type Rules, type Session, type Settings, type Snapshot, type Upcoming, type Weather, type Zone,
+  ApiError, api, type Alerts, type Program, type ProgramRun, type QuickStart, type Report, type Rules, type Session, type Settings, type Snapshot, type Soil, type Upcoming, type Weather, type Zone,
 } from './api'
 
 export const queryClient: QueryClient = new QueryClient({
@@ -31,6 +31,7 @@ export const usePrograms = () =>
   useQuery({ queryKey: ['programs'], queryFn: () => api.get<Program[]>('/programs') })
 export const useUpcoming = () => useQuery({ queryKey: ['upcoming'], queryFn: () => api.get<Upcoming[]>('/upcoming'), refetchInterval: 60_000 })
 export const useProgramRuns = () => useQuery({ queryKey: ['program-runs'], queryFn: () => api.get<ProgramRun[]>('/program-runs'), refetchInterval: 30_000 })
+export const useSoil = () => useQuery({ queryKey: ['history', 'soil'], queryFn: () => api.get<Soil[]>('/soil'), refetchInterval: 10 * 60_000 })
 export const useRules = () => useQuery({ queryKey: ['rules'], queryFn: () => api.get<Rules>('/rules') })
 export const useAlerts = () => useQuery({ queryKey: ['alerts'], queryFn: () => api.get<Alerts>('/alerts') })
 

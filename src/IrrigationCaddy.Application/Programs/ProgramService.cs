@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using IrrigationCaddy.Application.Alerts;
 using IrrigationCaddy.Application.Controllers;
+using IrrigationCaddy.Application.Soil;
 using IrrigationCaddy.Application.Watering;
 using IrrigationCaddy.Application.Weather;
 using IrrigationCaddy.Domain;
@@ -68,6 +69,9 @@ public sealed class ProgramService
     private sealed record Scene(AppSettings Settings, TimeZoneInfo TimeZone, IReadOnlyDictionary<int, Zone> Zones, Words Words, WeatherReport? Report, DateTime NowUtc,
         IProgramRunStore Runs, IServiceProvider Services)
     {
+        private SoilLedger? _soil;
+        public async Task<SoilLedger> SoilAsync(CancellationToken ct) => _soil ??= await Services.GetRequiredService<SoilService>().LoadAsync(ct);
+
         public WeatherCheck Check { get; } = new(Report, Settings.Rules, Words, NowUtc);
         public string Names(IEnumerable<int> zones) => Words.List(zones.Select(n => Zones.GetValueOrDefault(n)?.Name ?? $"zone {n}"));
     }
@@ -138,7 +142,7 @@ public sealed class ProgramService
                 added = true;
                 if (now - planned > Late) await EndAsync(scene, run, ProgramRunState.Skipped, "The app was off at the time", ct);
                 else if (settings.ProgramsPausedUntilUtc > now) await EndAsync(scene, run, ProgramRunState.Skipped, "Programs are paused", ct, quiet: true);
-                else if (run.Zones.All(z => z.MinutesLeft == 0)) await EndAsync(scene, run, ProgramRunState.Skipped, "The week's water has been reached", ct);
+                else if (run.Zones.All(z => z.MinutesLeft == 0)) await EndAsync(scene, run, ProgramRunState.Skipped, program.Kind == ProgramKind.ByNeed ? MoistEnough : "The week's water has been reached", ct, quiet: true);
             }
         if (added || !(now - settings.ProgramsCheckedAtUtc < TimeSpan.FromMinutes(1)))
             await scene.Services.GetRequiredService<ISettingsStore>().UpdateAsync(s => s.ProgramsCheckedAtUtc = now, ct);
@@ -149,6 +153,9 @@ public sealed class ProgramService
         var zones = program.Zones.Where(z => scene.Zones.GetValueOrDefault(z.Zone)?.InUse == true).ToList();
         var recent = program.Kind == ProgramKind.WeeklyTarget ? await scene.Services.GetRequiredService<IRunStore>().GetSinceAsync(now - WeekSoFar, ct) : [];
         var rain = scene.Check.Rain(now - WeekSoFar, now);
+        var soil = NeedsSoil(program) ? await scene.SoilAsync(ct) : null;
+        var share = Share(scene, program, soil);
+        var next = Next(scene, program, planned);
         return new ProgramRun
         {
             ProgramId = program.Id,
@@ -163,13 +170,33 @@ public sealed class ProgramService
                 .. zones.Select(z =>
                 {
                     var zone = scene.Zones[z.Zone];
-                    var minutes = program.Kind == ProgramKind.Minutes ? z.Minutes
-                        : RunPlan.WeeklyMinutes(z, zone, program.StartsPerWeek, rain, Watered(recent, zone, now), scene.Settings.MaxRunMinutes);
-                    return new RunZone(z.Zone, minutes, minutes, minutes == 0 ? "Has had this week's water" : null);
+                    var minutes = program.Kind switch
+                    {
+                        ProgramKind.WeeklyTarget => RunPlan.WeeklyMinutes(z with { WeeklyMillimetres = z.WeeklyMillimetres * share }, zone, program.StartsPerWeek, rain, Watered(recent, zone, now), scene.Settings.MaxRunMinutes),
+                        ProgramKind.ByNeed when soil!.Missing(z.Zone) is { } missing => soil.Minutes(z.Zone, missing, now, next, share, scene.Settings.MaxRunMinutes, always: byHand),
+                        // Without weather nobody knows what the soil needs, so it gets the zone's usual time.
+                        ProgramKind.ByNeed => Scaled(zone.DefaultMinutes, share, scene),
+                        _ => Scaled(z.Minutes, share, scene),
+                    };
+                    return new RunZone(z.Zone, minutes, minutes, minutes > 0 ? null : program.Kind == ProgramKind.ByNeed ? MoistEnough : "Has had this week's water");
                 }),
             ],
         };
     }
+
+    private const string MoistEnough = "The soil is moist enough";
+
+    private static bool NeedsSoil(WateringProgram program) => program.Kind == ProgramKind.ByNeed || program.Seasonal;
+
+    private static int Scaled(int minutes, double share, Scene scene) => Math.Clamp((int)Math.Round(minutes * share, MidpointRounding.AwayFromZero), 1, scene.Settings.MaxRunMinutes);
+
+    /// <summary>What to give of a program's usual water, for the season and for saving.</summary>
+    private static double Share(Scene scene, WateringProgram program, SoilLedger? soil) =>
+        scene.Settings.Rules.WaterPercent / 100.0
+        * (program is { Seasonal: true, Kind: ProgramKind.Minutes } && soil?.UsualLoss is { } loss ? Math.Clamp(loss / scene.Settings.Rules.PeakNeed, 0.1, 1.5) : 1);
+
+    private static DateTime? Next(Scene scene, WateringProgram program, DateTime after) =>
+        Schedule.Starts(program, after, after.AddDays(14), scene.TimeZone).Select(t => (DateTime?)t).FirstOrDefault();
 
     private static double Watered(IEnumerable<WateringRun> runs, Zone zone, DateTime now) =>
         runs.Where(r => r.ZoneNumber == zone.Number).Sum(r => ((r.EndedAtUtc ?? now) - r.StartedAtUtc).TotalHours) * zone.RateOrTypical;
@@ -184,7 +211,8 @@ public sealed class ProgramService
             return;
         }
 
-        if (await CalledOffAsync(scene, run, ct) is { } reason)
+        var program = await FindAsync(scene, run.ProgramId, ct);
+        if (CalledOff(scene, program) is { } reason)
         {
             foreach (var zone in left) Drop(run, zone, reason);
             await EndAsync(scene, run, run.StartedAtUtc is null ? ProgramRunState.Skipped : ProgramRunState.Done, reason, ct, quiet: true);
@@ -199,12 +227,12 @@ public sealed class ProgramService
         {
             foreach (var zone in left.ToList())
             {
-                if (scene.Check.RainOrFrost(scene.Zones[zone.Zone], now) is not { } wet) continue;
+                if (scene.Check.RainOrFrost(scene.Zones[zone.Zone], now, program!.Kind != ProgramKind.ByNeed) is not { } wet) continue;
                 Drop(run, zone, Words.Capital(wet), weather: true);
                 left.Remove(zone);
             }
         }
-        if (Obstacle() is { } obstacle && left.Count > 0)
+        if (!program!.Rehearsal && Obstacle() is { } obstacle && left.Count > 0)
         {
             await WaitForAsync(scene, run, obstacle, weather: false, ct);
             return;
@@ -223,7 +251,9 @@ public sealed class ProgramService
             }
         }
 
-        if (ready.Count > 0) await StartAsync(scene, run, ready, ct);
+        if (ready.Count > 0 && program.Rehearsal && !run.ByHand)
+            await EndAsync(scene, run, ProgramRunState.Rehearsed, $"Would have watered {Words.List(ready.Select(z => $"{scene.Names([z.Zone])} for {z.Minutes} min"))}", ct, quiet: true);
+        else if (ready.Count > 0) await StartAsync(scene, run, ready, ct);
         else if (run.Zones.All(z => z.MinutesLeft == 0))
             await EndAsync(scene, run, run.StartedAtUtc is null ? ProgramRunState.Skipped : ProgramRunState.Done, run.Zones.Select(z => z.Note).FirstOrDefault(n => n is not null), ct);
         else await WaitForAsync(scene, run, $"{Words.Capital(windy!)}. {Calmer(scene, run, left)}", weather: true, ct);
@@ -232,17 +262,15 @@ public sealed class ProgramService
     private static bool Allowed(Scene scene) => scene.Settings.Rules.Allows(TimeZoneInfo.ConvertTimeFromUtc(scene.NowUtc, scene.TimeZone));
 
     /// <summary>Why a waiting run should no longer happen, if someone changed something since.</summary>
-    private static async Task<string?> CalledOffAsync(Scene scene, ProgramRun run, CancellationToken ct)
+    private static string? CalledOff(Scene scene, WateringProgram? program)
     {
         if (scene.Settings.WinterMode) return "Winter mode is on";
         if (scene.Settings.ProgramsPausedUntilUtc > scene.NowUtc) return "Programs are paused";
-        return (await scene.Services.GetRequiredService<IProgramStore>().GetAllAsync(ct)).FirstOrDefault(p => p.Id == run.ProgramId) switch
-        {
-            null => "The program was deleted",
-            { Enabled: false } => "The program was switched off",
-            _ => null,
-        };
+        return program switch { null => "The program was deleted", { Enabled: false } => "The program was switched off", _ => null };
     }
+
+    private static async Task<WateringProgram?> FindAsync(Scene scene, Guid id, CancellationToken ct) =>
+        (await scene.Services.GetRequiredService<IProgramStore>().GetAllAsync(ct)).FirstOrDefault(p => p.Id == id);
 
     private static string Calmer(Scene scene, ProgramRun run, IEnumerable<RunZone> left)
     {
@@ -265,8 +293,9 @@ public sealed class ProgramService
 
     private async Task StartAsync(Scene scene, ProgramRun run, IReadOnlyList<RunZone> ready, CancellationToken ct)
     {
-        var program = (await scene.Services.GetRequiredService<IProgramStore>().GetAllAsync(ct)).FirstOrDefault(p => p.Id == run.ProgramId);
-        var request = RunPlan.Build(ready, program?.SplitMinutes ?? 0, program?.SoakMinutes ?? 0, program?.RestSeconds ?? 0, new RunOrigin(null, run.Id, run.ProgramName));
+        var program = await FindAsync(scene, run.ProgramId, ct);
+        int LongestPart(int zone) => program?.SplitMinutes == WateringProgram.SplitBySoil ? SoilFigures.For(scene.Zones[zone]).PartMinutes ?? 0 : program?.SplitMinutes ?? 0;
+        var request = RunPlan.Build(ready, LongestPart, program?.SoakMinutes ?? 0, program?.RestSeconds ?? 0, new RunOrigin(null, run.Id, run.ProgramName));
         var first = run.StartedAtUtc is null;
         run.State = ProgramRunState.Running;
         run.StartedAtUtc ??= scene.NowUtc;
@@ -371,7 +400,7 @@ public sealed class ProgramService
             if (Obstacle() is { } obstacle) throw new WateringException(obstacle + ".");
             var program = (await services.GetRequiredService<IProgramStore>().GetAllAsync(ct)).FirstOrDefault(p => p.Id == programId) ?? throw new WateringException("That program is gone.");
             var run = await PlanAsync(scene, program, scene.NowUtc, scene.NowUtc, byHand: true, ct);
-            if (run.Zones.All(z => z.MinutesLeft == 0)) throw new WateringException("Every zone has had this week's water.");
+            if (run.Zones.All(z => z.MinutesLeft == 0)) throw new WateringException(program.Kind == ProgramKind.ByNeed ? "The soil in every zone is full." : "Every zone has had this week's water.");
             await scene.Runs.AddAsync(run, ct);
             await StartAsync(scene, run, [.. run.Zones.Where(z => z.MinutesLeft > 0)], ct);
             if (run.State == ProgramRunState.Running) return 0;
@@ -447,32 +476,57 @@ public sealed class ProgramService
         if (scene.Settings.WinterMode) return [];
         var skipped = (await scene.Runs.GetPlannedAfterAsync(scene.NowUtc, ct)).Select(r => (r.ProgramId, r.PlannedAtUtc)).ToHashSet();
         var programs = await scope.ServiceProvider.GetRequiredService<IProgramStore>().GetAllAsync(ct);
+        var soil = programs.Any(NeedsSoil) ? await scene.SoilAsync(ct) : null;
+        var ground = new Dictionary<int, (DateTime At, double Missing)>(); // as each run would leave it
+        var upcoming = new List<UpcomingRun>();
+        foreach (var (program, at) in programs.SelectMany(p => Schedule.Starts(p, scene.NowUtc, scene.NowUtc.AddDays(days), scene.TimeZone).Select(at => (Program: p, At: at)))
+                     .Where(s => !(s.At < scene.Settings.ProgramsPausedUntilUtc)).OrderBy(s => s.At).Take(40))
+        {
+            var zones = ExpectedZones(scene, program, at, soil, ground);
+            var skip = skipped.Contains((program.Id, at));
+            var (outlook, reason) = zones.Count == 0 ? (Outlook.Skips, MoistEnough) : Predict(scene, program, at, zones);
+            if (soil is not null && !skip && outlook != Outlook.Skips && !program.Rehearsal)
+                foreach (var z in zones)
+                    if (MissingAt(z.Zone, at, soil, ground) is { } missing) ground[z.Zone] = (at, soil.After(z.Zone, missing, z.Minutes));
+            upcoming.Add(new UpcomingRun(program.Id, program.Name, at, zones, skip, outlook, reason));
+        }
+        return upcoming;
+    }
+
+    private static double? MissingAt(int zone, DateTime at, SoilLedger soil, Dictionary<int, (DateTime At, double Missing)> ground)
+    {
+        if (!ground.TryGetValue(zone, out var last))
+        {
+            if (soil.Missing(zone) is not { } now) return null;
+            last = (soil.NowUtc, now);
+        }
+        return soil.Ahead(zone, last.Missing, last.At, at);
+    }
+
+    /// <summary>Which zones would run and for how long, as far as that can be told now.</summary>
+    private static List<ZoneRun> ExpectedZones(Scene scene, WateringProgram program, DateTime at, SoilLedger? soil, Dictionary<int, (DateTime At, double Missing)> ground)
+    {
+        var share = Share(scene, program, soil);
+        var max = scene.Settings.MaxRunMinutes;
         return
         [
-            .. programs.SelectMany(p => Schedule.Starts(p, scene.NowUtc, scene.NowUtc.AddDays(days), scene.TimeZone).Select(at => (Program: p, At: at)))
-                .Where(s => !(s.At < scene.Settings.ProgramsPausedUntilUtc))
-                .OrderBy(s => s.At).Take(40)
-                .Select(s =>
-                {
-                    var (outlook, reason) = Predict(scene, s.Program, s.At);
-                    return new UpcomingRun(s.Program.Id, s.Program.Name, s.At, UsualZones(scene, s.Program), skipped.Contains((s.Program.Id, s.At)), outlook, reason);
-                }),
+            .. program.Zones.Where(z => scene.Zones.GetValueOrDefault(z.Zone)?.InUse == true).Select(z => new ZoneRun(z.Zone, program.Kind switch
+            {
+                ProgramKind.WeeklyTarget => Math.Clamp((int)Math.Round(z.WeeklyMillimetres * share / program.StartsPerWeek / scene.Zones[z.Zone].RateOrTypical * 60), 1, max),
+                ProgramKind.ByNeed when MissingAt(z.Zone, at, soil!, ground) is { } missing => soil!.Minutes(z.Zone, missing, at, Next(scene, program, at), share, max),
+                ProgramKind.ByNeed => Scaled(scene.Zones[z.Zone].DefaultMinutes, share, scene),
+                _ => Scaled(z.Minutes, share, scene),
+            })).Where(z => z.Minutes > 0),
         ];
     }
 
-    private static List<ZoneRun> UsualZones(Scene scene, WateringProgram program) =>
-    [
-        .. program.Zones.Where(z => scene.Zones.GetValueOrDefault(z.Zone)?.InUse == true).Select(z => new ZoneRun(z.Zone, program.Kind == ProgramKind.Minutes ? z.Minutes
-            : Math.Clamp((int)Math.Round(z.WeeklyMillimetres / program.StartsPerWeek / scene.Zones[z.Zone].RateOrTypical * 60), 1, scene.Settings.MaxRunMinutes))),
-    ];
-
-    private static (Outlook, string?) Predict(Scene scene, WateringProgram program, DateTime at)
+    private static (Outlook, string?) Predict(Scene scene, WateringProgram program, DateTime at, List<ZoneRun> runs)
     {
         if (!scene.Settings.Rules.Allows(TimeZoneInfo.ConvertTimeFromUtc(at, scene.TimeZone))) return (Outlook.Waits, "Your watering rules don't allow it then");
         if (!program.UseWeather) return (Outlook.Runs, null);
         if (scene.Report is null || !scene.Report.Hours.Any(h => h.EndUtc > at)) return (Outlook.TooFarAhead, null);
-        var zones = program.Zones.Select(z => scene.Zones.GetValueOrDefault(z.Zone)).OfType<Zone>().Where(z => z.InUse).ToList();
-        var wet = zones.Select(z => scene.Check.RainOrFrost(z, at)).ToList();
+        var zones = runs.Select(z => scene.Zones[z.Zone]).ToList();
+        var wet = zones.Select(z => scene.Check.RainOrFrost(z, at, program.Kind != ProgramKind.ByNeed)).ToList();
         if (wet.Count > 0 && wet.All(w => w is not null)) return (Outlook.Skips, Words.Capital(wet[0]!));
         var windy = zones.Select(z => (Zone: z, Reason: scene.Check.Wind(z, at, at + LookAhead))).FirstOrDefault(z => z.Reason is not null);
         if (windy.Reason is null) return (Outlook.Runs, null);

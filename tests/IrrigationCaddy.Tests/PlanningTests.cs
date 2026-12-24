@@ -41,7 +41,7 @@ public sealed class PlanningTests
     [Fact]
     public void Splits_runs_and_rests_only_as_long_as_soaking_needs()
     {
-        var plan = RunPlan.Build([new RunZone(1, 20, 20), new RunZone(2, 5, 5)], splitMinutes: 10, soakMinutes: 30, restSeconds: 0, new RunOrigin(null));
+        var plan = RunPlan.Build([new RunZone(1, 20, 20), new RunZone(2, 5, 5)], _ => 10, soakMinutes: 30, restSeconds: 0, new RunOrigin(null));
         Assert.Equal([new ZoneRun(1, 10), new ZoneRun(2, 5), new ZoneRun(1, 10)], plan.Steps);
         Assert.Equal([0, 0, 25 * 60], plan.Rests);
     }
@@ -50,7 +50,7 @@ public sealed class PlanningTests
     public void Knows_what_is_left_after_an_interruption()
     {
         List<RunZone> zones = [new(1, 20, 20), new(2, 5, 5)];
-        var plan = RunPlan.Build(zones, 10, 0, 0, new RunOrigin(null));
+        var plan = RunPlan.Build(zones, _ => 10, 0, 0, new RunOrigin(null));
         var after = RunPlan.After(zones, new SequenceResult(plan, SequenceEnd.Held, 2, 240));
         Assert.Equal([6.0, 0.0], after.Select(z => z.MinutesLeft));
     }

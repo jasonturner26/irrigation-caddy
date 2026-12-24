@@ -39,6 +39,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         {
             e.HasKey(z => z.Number);
             e.Property(z => z.Number).ValueGeneratedNever();
+            AsJson(e.Property(z => z.Ground));
         });
         AsJson(model.Entity<QuickStart>().Property(q => q.Zones));
         model.Entity<WateringProgram>(e =>
