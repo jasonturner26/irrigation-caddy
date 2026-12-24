@@ -14,6 +14,7 @@ import { LocationForm } from './LocationForm'
 import { PreferenceFields } from './PreferenceFields'
 import { PriceForm } from './PriceForm'
 import { RulesForm } from './RulesForm'
+import { StationsForm } from './StationsForm'
 import { WeatherKeyForm } from './WeatherKeyForm'
 import { ZonesForm } from './ZonesForm'
 
@@ -42,6 +43,7 @@ export function SettingsPage() {
       <Fold title="Place" hint={s.placeName ?? (s.latitude === null ? 'Not set, so there is no weather yet' : `${s.latitude}, ${s.longitude}`)}>
         <LocationForm key={`${s.latitude} ${s.longitude}`} settings={s} />
       </Fold>
+      <Fold title="Weather stations" hint="Measured wind and rain, from an airport or your own garden"><StationsForm settings={s} /></Fold>
       <Fold title="Second weather source" hint={s.hasOpenWeatherKey ? 'OpenWeather' : 'None, and none is needed'}><WeatherKeyForm hasKey={s.hasOpenWeatherKey} /></Fold>
       <Fold title="Units, time and limits"><General settings={s} /></Fold>
       <Fold title="Water price" hint={s.waterPrice === null ? 'Optional, for costs in reports' : undefined}><PriceForm key={s.units} settings={s} /></Fold>

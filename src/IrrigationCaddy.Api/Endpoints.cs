@@ -25,6 +25,7 @@ public sealed record ZoneEdit(
 public static class Endpoints
 {
     public const string SignInLimit = "sign-in";
+    public const string StationLimit = "station";
     public static readonly string Version = typeof(Endpoints).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion.Split('+')[0];
 
     // Commands to the controller are given CancellationToken.None: closing the browser must not leave one half done.
@@ -44,6 +45,7 @@ public static class Endpoints
         api.MapReports();
         api.MapSoil();
         api.MapHomeAssistant();
+        api.MapStations();
         api.MapFallback(() => Results.NotFound()).AllowAnonymous();
     }
 
@@ -223,6 +225,7 @@ public static class Endpoints
                 report?.Source,
                 report?.FetchedAtUtc,
                 report?.Current,
+                measured = report?.Measured,
                 hours = report?.Hours.Where(h => h.EndUtc > now && h.StartUtc < now.AddHours(48)),
                 days = report is null ? null : WeatherDay.From(report.Hours, zone).Where(d => d.Date >= today).Take(7),
             };

@@ -159,3 +159,16 @@ internal sealed class DailyWeatherStore(AppDbContext db) : IDailyWeatherStore
         await db.SaveChangesAsync(ct);
     }
 }
+
+internal sealed class StationStore(AppDbContext db) : IStationStore
+{
+    public async Task<IReadOnlyList<StationHour>> GetSinceAsync(DateTime utc, CancellationToken ct = default) =>
+        await db.StationHours.AsNoTracking().Where(h => h.StartUtc >= utc).OrderBy(h => h.StartUtc).ToListAsync(ct);
+
+    public async Task SaveAsync(StationHour hour, CancellationToken ct = default)
+    {
+        if (await db.StationHours.FindAsync([hour.StartUtc], ct) is { } old) db.Entry(old).CurrentValues.SetValues(hour);
+        else db.StationHours.Add(hour);
+        await db.SaveChangesAsync(ct);
+    }
+}

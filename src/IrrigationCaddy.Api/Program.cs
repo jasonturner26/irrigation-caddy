@@ -87,6 +87,10 @@ services.AddRateLimiter(o =>
     o.AddPolicy(Endpoints.SignInLimit, context => RateLimitPartition.GetFixedWindowLimiter(
         context.Connection.RemoteIpAddress?.ToString() ?? "",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
+    // Some stations report every few seconds.
+    o.AddPolicy(Endpoints.StationLimit, context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 60, Window = TimeSpan.FromMinutes(1) }));
 });
 
 services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
@@ -105,7 +109,9 @@ app.Use((context, next) =>
     var headers = context.Response.Headers;
     headers.XContentTypeOptions = "nosniff";
     headers["Referrer-Policy"] = "same-origin";
-    headers.ContentSecurityPolicy = "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ws: wss:; frame-ancestors 'none'";
+    // The two outside services are for the rain radar, which each user may add to the dashboard.
+    headers.ContentSecurityPolicy = "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://tile.openstreetmap.org https://tilecache.rainviewer.com; "
+        + "connect-src 'self' ws: wss: https://api.rainviewer.com; frame-ancestors 'none'";
     return next(context);
 });
 app.UseDefaultFiles();
@@ -130,6 +136,7 @@ app.Use(async (context, next) =>
 
 app.MapApi();
 app.MapAppSignIn();
+app.MapOwnStation();
 app.MapMcp(McpAddress.Path).RequireAuthorization(KeyHandler.Policy);
 app.MapHub<LiveHub>("/live");
 app.MapFallbackToFile("index.html").AllowAnonymous();

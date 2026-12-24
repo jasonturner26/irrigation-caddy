@@ -107,6 +107,10 @@ namespace IrrigationCaddy.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Stations")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.Property<DateOnly?>("SummarizedUpTo")
                         .HasColumnType("TEXT");
 
@@ -231,6 +235,28 @@ namespace IrrigationCaddy.Infrastructure.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("QuickStarts");
+                });
+
+            modelBuilder.Entity("IrrigationCaddy.Domain.StationHour", b =>
+                {
+                    b.Property<DateTime>("StartUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<double?>("Gust")
+                        .HasColumnType("REAL");
+
+                    b.Property<double>("Rain")
+                        .HasColumnType("REAL");
+
+                    b.Property<double?>("RainCounter")
+                        .HasColumnType("REAL");
+
+                    b.Property<double?>("Wind")
+                        .HasColumnType("REAL");
+
+                    b.HasKey("StartUtc");
+
+                    b.ToTable("StationHours");
                 });
 
             modelBuilder.Entity("IrrigationCaddy.Domain.User", b =>

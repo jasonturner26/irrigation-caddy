@@ -167,7 +167,27 @@ export interface WeatherDay {
   code: number
 }
 
+/** In °C, km/h and mm. */
+export interface Measurement {
+  atUtc: string
+  /** Null for the garden's own station. */
+  name: string | null
+  kilometres: number | null
+  temperature: number | null
+  wind: number | null
+  gust: number | null
+  rainToday: number | null
+}
+
+export interface Stations {
+  useNearby: boolean
+  ownPath: string | null
+  nearby: Measurement | null
+  own: Measurement | null
+}
+
 export interface Weather {
+  measured: Measurement | null
   hasLocation: boolean
   placeName: string | null
   problem: string | null

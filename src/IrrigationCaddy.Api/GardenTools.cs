@@ -78,7 +78,7 @@ public sealed class GardenTools(ISettingsStore settings, IZoneStore zones, IProg
         var zone = TimeZoneInfo.FindSystemTimeZoneById((await settings.GetAsync(ct)).TimeZone);
         var (report, warnings, problem) = weather.Current;
         var today = Schedule.Day(time.GetUtcNow().UtcDateTime, zone);
-        return new { problem, warnings, report?.Source, report?.FetchedAtUtc, report?.Current, days = report is null ? null : WeatherDay.From(report.Hours, zone).Where(d => d.Date >= today).Take(7) };
+        return new { problem, warnings, report?.Source, report?.FetchedAtUtc, report?.Current, report?.Measured, days = report is null ? null : WeatherDay.From(report.Hours, zone).Where(d => d.Date >= today).Take(7) };
     }
 
     [McpServerTool(Name = "get_soil", Title = "Soil moisture", ReadOnly = true, OpenWorld = false), Authorize(nameof(KeyPower.Read))]

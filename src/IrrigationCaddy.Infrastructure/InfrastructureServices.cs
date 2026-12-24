@@ -23,6 +23,7 @@ public static class InfrastructureServices
             .AddScoped<IProgramStore, ProgramStore>()
             .AddScoped<IProgramRunStore, ProgramRunStore>()
             .AddScoped<IDailyWeatherStore, DailyWeatherStore>()
+            .AddScoped<IStationStore, StationStore>()
             .AddScoped<IUserStore, UserStore>();
 
         // One client for the life of the app; its connections are renewed so that address changes are noticed.
@@ -40,6 +41,7 @@ public static class InfrastructureServices
             .AddSingleton<IWeatherSource>(p => p.GetRequiredService<OpenWeather>())
             .AddSingleton<IPlaceFinder>(p => p.GetRequiredService<OpenMeteo>())
             .AddSingleton<IWeatherKeyChecker>(p => p.GetRequiredService<OpenWeather>())
+            .AddSingleton<INearbyStations, AirportStations>()
             .AddSingleton<IWarningSource, CanadianWarnings>()
             .AddSingleton<IWarningSource, AmericanWarnings>();
 

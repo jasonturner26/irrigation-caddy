@@ -11,6 +11,7 @@ works on phones. Everything it uses is free.
 - **Soil moisture without a sensor**, estimated for each zone from its plants, soil, rain, sun, wind and watering
 - **Rehearsals** that note what a program would do and water nothing
 - **Setup by talking to an AI.** An assistant such as Claude interviews you, then sets up zones, rules and programs
+- **Real measurements**: wind from the nearest airport, and wind and rain from your own weather station if you have one
 - **Home Assistant**, with a valve and a soil sensor for each zone and a switch for each program
 - **Siri and other shortcuts**, with access keys that do only what you allow
 - **Alerts** on iPhone and Android with [ntfy](https://ntfy.sh), in browsers, by email and to a webhook
@@ -80,8 +81,10 @@ its usual minutes. Through Home Assistant, zones can also reach Google Home, Ale
   offers to move them over and switches them off in the controller.
 - Without a recent weather report, programs run as usual and say so.
 - Weather comes from [Open-Meteo](https://open-meteo.com), which needs no key and is free for non-commercial use. An
-  OpenWeather key is optional. Warnings come from Environment Canada and the US National Weather Service. The garden's
-  coordinates, rounded to about 100 m, are all that these services are sent.
+  OpenWeather key is optional. Warnings come from Environment Canada and the US National Weather Service, and
+  airport reports from the US Aviation Weather Center. The garden's coordinates, rounded to about 100 m or more, are all
+  that these services are sent. The rain radar is off until you add it to your dashboard, because your browser then asks
+  RainViewer and OpenStreetMap for the map around the garden.
 - **Winter mode** switches the controller off and does so again if something else turns it on.
 - The app reads zone names from the controller once, then keeps its own. That firmware damages names when saving them.
 

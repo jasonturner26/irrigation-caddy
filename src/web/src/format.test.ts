@@ -1,8 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import type { Program } from './api'
 import { allDays, countdown, date, degrees, duration, programDays, timeOfDay, when } from './format'
+import { tileAt } from './pages/Radar'
 
 const paris24 = { clockFormat: 'Hours24', timeZone: 'Europe/Paris' } as const
+
+describe('radar', () => {
+  it('finds the place on the map', () => {
+    const { x, y } = tileAt(52.52, 13.405)
+    expect([x.toFixed(2), y.toFixed(2)]).toEqual(['68.77', '41.98'])
+  })
+})
 
 describe('format', () => {
   it('counts down', () => {
